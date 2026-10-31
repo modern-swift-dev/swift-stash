@@ -165,6 +165,8 @@ public actor Cache<StorageEngineType: StorageEngine> {
                     entry.cost = costLimit.cost(of: loadedValue)
                 } else if costLimit == nil {
                     entry.cost = nil
+                } else if let cost = entry.cost, cost < 0 {
+                    entry.cost = 0
                 }
                 loaded[entry.key] = Slot(metadata: entry, value: value)
             }
@@ -177,7 +179,22 @@ public actor Cache<StorageEngineType: StorageEngine> {
             }
         }
         slots = loaded
-        loadedTotalCost = loaded.values.reduce(0) { $0 + ($1.metadata.cost ?? 0) }
+        loadedTotalCost = recomputedTotalCost()
+    }
+
+    /// Adds to the total cost once `slots` reflects the change, saturating at `Int.max`
+    /// instead of overflowing.
+    private func adjustTotalCost(by delta: Int) {
+        let (sum, overflow) = loadedTotalCost.addingReportingOverflow(delta)
+        loadedTotalCost = overflow || loadedTotalCost == .max ? recomputedTotalCost() : sum
+    }
+
+    /// The total cost of the entries in `slots`, saturating at `Int.max`.
+    private func recomputedTotalCost() -> Int {
+        slots.values.reduce(0) { total, slot in
+            let (sum, overflow) = total.addingReportingOverflow(slot.metadata.cost ?? 0)
+            return overflow ? .max : sum
+        }
     }
 
     /// Returns all keys currently held by the cache.
@@ -283,16 +300,18 @@ public actor Cache<StorageEngineType: StorageEngine> {
         }
         guard let value = storageEngine.loadValue(for: key) else {
             slots.removeValue(forKey: key)
-            loadedTotalCost -= slot.metadata.cost ?? 0
+            adjustTotalCost(by: -(slot.metadata.cost ?? 0))
             return nil
         }
         slot.value = value
+        var delta = 0
         if let costLimit {
             let cost = costLimit.cost(of: value)
-            loadedTotalCost += cost - (slot.metadata.cost ?? 0)
+            delta = cost - (slot.metadata.cost ?? 0)
             slot.metadata.cost = cost
         }
         slots[key] = slot
+        adjustTotalCost(by: delta)
         return value
     }
 
@@ -371,8 +390,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
 
     /// Inserts or replaces an entry, keeping the total cost up to date.
     private func store(_ entry: CacheEntry<KeyType, CacheType>) {
-        loadedTotalCost += (entry.cost ?? 0) - (slots[entry.key]?.metadata.cost ?? 0)
+        let delta = (entry.cost ?? 0) - (slots[entry.key]?.metadata.cost ?? 0)
         slots[entry.key] = Slot(metadata: entry.metadata, value: entry.value)
+        adjustTotalCost(by: delta)
     }
 
     /// Evicts entries when the cache exceeds its maximum count or cost.
@@ -399,7 +419,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         guard let slot = slots.removeValue(forKey: key) else {
             return
         }
-        loadedTotalCost -= slot.metadata.cost ?? 0
+        adjustTotalCost(by: -(slot.metadata.cost ?? 0))
         if let value = slot.value {
             storageEngine.delete(CacheEntry(metadata: slot.metadata, value: value))
         } else {

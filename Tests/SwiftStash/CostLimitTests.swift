@@ -111,6 +111,38 @@ struct CostLimitTests {
         #expect(await cache.totalCost == 0)
     }
 
+    @Test func totalCostSaturatesInsteadOfOverflowing() async {
+        let cache = Cache(
+            storageEngine: MemoryStorageEngine<String, String>(),
+            clock: clock,
+            costLimit: CostLimit(maxCost: .max) { $0 == "huge" ? .max : $0.count }
+        )
+        await cache.add("huge", for: "first")
+        await cache.add("huge", for: "second")
+        #expect(await cache.totalCost == .max)
+        #expect(await cache.count == 2)
+
+        await cache.remove("first")
+        #expect(await cache.totalCost == .max)
+
+        await cache.remove("second")
+        await cache.add("abc", for: "third")
+        #expect(await cache.totalCost == 3)
+    }
+
+    @Test func negativeStoredCostsCountAsZero() async {
+        let directory = directories.make("TestNegativeStoredCost")
+        let date = clock.now
+        let engine = DiskStorageEngine(directory: directory, serializer: TextDiskStorageSerializer())
+        #expect(engine.persist(CacheEntry(key: "key", value: "value", creation: date, lastAccess: date, cost: -5)))
+
+        let cache = Cache(storageEngine: engine, clock: clock, costLimit: lengthLimit)
+
+        #expect(await cache.totalCost == 0)
+        #expect(await cache["key"] == "value")
+        #expect(await cache.totalCost == 5)
+    }
+
     @Test func withoutACostLimitCostsAreZero() async {
         let cache = Cache(storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         let entry = await cache.add(String(repeating: "x", count: 1000), for: "key")
