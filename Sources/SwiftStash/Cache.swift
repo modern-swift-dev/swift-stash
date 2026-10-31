@@ -425,12 +425,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         }
         if let costLimit, loadedTotalCost > costLimit.maxCost {
             evictExpired()
-            for entry in evictionOrder() {
-                guard loadedTotalCost > costLimit.maxCost else {
-                    break
-                }
-                remove(entry.key)
-            }
+            evict { loadedTotalCost > costLimit.maxCost }
         }
     }
 
@@ -514,28 +509,51 @@ public actor Cache<StorageEngineType: StorageEngine> {
         }
 
         // Evict according to the eviction policy
-        for entry in evictionOrder().prefix(slots.count - maxCount) {
-            remove(entry.key)
-        }
+        evict { slots.count > maxCount }
 
         return slots.count
     }
 
-    /// The entries' metadata in the order the eviction policy removes them.
+    /// Removes entries in the order the eviction policy removes them while a condition holds.
     ///
-    /// Entries with equal dates are ordered by their keys' string values, so the order
-    /// doesn't depend on dictionary iteration order.
-    private func evictionOrder() -> [CacheEntryMetadata<KeyType>] {
-        slots.values.map(\.metadata).sorted { lhs, rhs in
-            switch policy {
-                case .fifo:
-                    (lhs.creation, lhs.key.stringValue) < (rhs.creation, rhs.key.stringValue)
-                case .lifo:
-                    (lhs.creation, lhs.key.stringValue) > (rhs.creation, rhs.key.stringValue)
-                case .lru:
-                    (lhs.lastAccess, lhs.key.stringValue) < (rhs.lastAccess, rhs.key.stringValue)
-            }
+    /// The first entry is found in a single pass, and the entries are sorted only when more
+    /// than one is removed, so evicting the entry an addition pushed over a limit takes linear time.
+    private func evict(while shouldEvict: () -> Bool) {
+        guard shouldEvict(), let first = slots.values.lazy.map(rankedKey).min(by: evictsFirst) else {
+            return
         }
+        remove(first.key)
+        for ranked in slots.values.map(rankedKey).sorted(by: evictsFirst) {
+            guard shouldEvict() else {
+                return
+            }
+            remove(ranked.key)
+        }
+    }
+
+    /// An entry's key with the date the eviction policy orders it by and the key's string value,
+    /// which orders entries with equal dates so the order doesn't depend on dictionary iteration order.
+    private func rankedKey(_ slot: Slot) -> (key: KeyType, date: Date, name: String) {
+        let metadata = slot.metadata
+        return switch policy {
+            case .fifo,
+                 .lifo:
+                (metadata.key, metadata.creation, metadata.key.stringValue)
+            case .lru:
+                (metadata.key, metadata.lastAccess, metadata.key.stringValue)
+        }
+    }
+
+    /// Whether the eviction policy removes one entry before another: FIFO and LRU remove the
+    /// earliest dates and lowest keys first, and LIFO the latest dates and highest keys.
+    private func evictsFirst(
+        _ lhs: (key: KeyType, date: Date, name: String),
+        _ rhs: (key: KeyType, date: Date, name: String)
+    ) -> Bool {
+        if case .lifo = policy {
+            return (lhs.date, lhs.name) > (rhs.date, rhs.name)
+        }
+        return (lhs.date, lhs.name) < (rhs.date, rhs.name)
     }
 }
 
