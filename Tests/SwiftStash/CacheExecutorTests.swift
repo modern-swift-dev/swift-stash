@@ -56,6 +56,10 @@ private final class ProbingStorageEngine: StorageEngine {
         probe.record()
     }
 
+    func delete(forKey _: String) {
+        probe.record()
+    }
+
     func persist(_: CacheEntry<String, String>) -> Bool {
         probe.record()
         return true

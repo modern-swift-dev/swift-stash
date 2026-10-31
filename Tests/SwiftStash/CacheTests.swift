@@ -383,6 +383,7 @@ struct CacheTests {
         }
 
         func delete(_: CacheEntry<String, String>) {}
+        func delete(forKey _: String) {}
         func persist(_: CacheEntry<String, String>) -> Bool {
             persistCount += 1
             return true

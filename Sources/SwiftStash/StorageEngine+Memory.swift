@@ -27,6 +27,11 @@ public class MemoryStorageEngine<KeyType: CacheKey, StoredType: Sendable>: Stora
     /// - Parameter entry: Ignored.
     public func delete(_: CacheEntry<KeyType, StoredType>) {}
 
+    /// Does nothing.
+    ///
+    /// - Parameter key: Ignored.
+    public func delete(forKey _: KeyType) {}
+
     /// Does nothing and reports success.
     ///
     /// - Parameter entry: Ignored.

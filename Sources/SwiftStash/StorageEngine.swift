@@ -35,7 +35,7 @@ public protocol StorageEngine {
 
     /// Loads the metadata of the stored entries without their values.
     ///
-    /// Implement this method, ``loadValue(for:)``, and ``delete(forKey:)`` to let a cache
+    /// Implement this method and ``loadValue(for:)`` to let a cache
     /// load values on demand instead of reading every value when it's created.
     ///
     /// - Returns: The metadata of the stored entries, or `nil` when the engine loads
@@ -57,7 +57,9 @@ public protocol StorageEngine {
     /// Removes the entry for a key from storage.
     ///
     /// A cache calls this method instead of ``delete(_:)`` to remove an entry whose value
-    /// it hasn't loaded. The default implementation does nothing.
+    /// it hasn't loaded, which happens only when ``loadMetadata()`` returns a non-`nil` value.
+    /// There's no default implementation, so an engine that loads values on demand can't
+    /// leave removed entries in storage by omitting it.
     ///
     /// - Parameter key: The key of the entry to remove.
     func delete(forKey key: KeyType)
@@ -84,9 +86,6 @@ public extension StorageEngine {
     func loadValue(for _: KeyType) -> StoredType? {
         nil
     }
-
-    /// Does nothing.
-    func delete(forKey _: KeyType) {}
 
     /// Returns `false`, so caches persist whole entries.
     func persistMetadata(_: CacheEntryMetadata<KeyType>) -> Bool {
