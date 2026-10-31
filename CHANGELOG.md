@@ -4,6 +4,8 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-10-31
+
 ### Added
 
 - `Cache.value(for:expiresAfter:orFetch:)`, which returns a cached value or fetches, adds, and returns it. Concurrent calls for the same key share one fetch, and a fetch that throws adds nothing.
@@ -97,7 +99,8 @@ These are breaking changes. Each removed API has a replacement:
 
 Initial release.
 
-[Unreleased]: https://github.com/modern-swift-dev/swift-stash/compare/1.1.1...HEAD
+[Unreleased]: https://github.com/modern-swift-dev/swift-stash/compare/2.0.0...HEAD
+[2.0.0]: https://github.com/modern-swift-dev/swift-stash/compare/1.1.1...2.0.0
 [1.1.1]: https://github.com/modern-swift-dev/swift-stash/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/modern-swift-dev/swift-stash/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/modern-swift-dev/swift-stash/releases/tag/1.0.0
