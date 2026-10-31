@@ -22,6 +22,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Changed
 
+- An addition persists its entries after enforcing the cache's maximum count and cost, so entries evicted as they're added, such as a value over the cost limit, are no longer written to storage and deleted again.
 - LRU caches persist an entry's access at most once every 1% of the policy's threshold, and at most once a minute, instead of on every read, so frequently read entries no longer write to disk on each read. An entry reloaded from storage can expire up to 1% of the threshold early, and its persisted access count can trail the in-memory count.
 - **Breaking:** `StorageEngine.delete(forKey:)` is a requirement without a default implementation, so an engine that loads values on demand can't silently keep the entries a cache removes. Engines that don't load values on demand can implement it like `delete(_:)`.
 - **Breaking:** `Cache` has a single generic parameter, its storage engine. Replace `Cache<Engine, Value>` with `Cache<Engine>`; the value type is available as `Cache.CacheType`.

@@ -434,6 +434,34 @@ struct CacheTests {
         #expect(await cache.keys() == ["second"])
     }
 
+    @Test func entriesEvictedAsTheyAreAddedAreNotPersisted() async {
+        let storage = CountingStorageEngine()
+        let cache = Cache(policy: .lifo(threshold: 300), storageEngine: storage, clock: clock, maxCount: 1)
+
+        await cache.add("one", for: "first")
+        clock.advance(by: 1)
+        await cache.add("two", for: "second")
+        await cache.add([("three", "third"), ("four", "fourth")])
+
+        #expect(await cache.keys() == ["first"])
+        #expect(storage.persistCount == 1)
+    }
+
+    @Test func entriesOverTheCostLimitAreNotPersisted() async {
+        let storage = CountingStorageEngine()
+        let cache = Cache(
+            storageEngine: storage,
+            clock: clock,
+            costLimit: CostLimit(maxCost: 3) { $0.count }
+        )
+
+        await cache.add("one", for: "small")
+        await cache.add("too long", for: "large")
+
+        #expect(await cache.keys() == ["small"])
+        #expect(storage.persistCount == 1)
+    }
+
     @Test func lruPersistsAnEntrysAccessOncePerInterval() async {
         let storage = CountingStorageEngine()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)

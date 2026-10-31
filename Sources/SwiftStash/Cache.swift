@@ -364,6 +364,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         loadIfNeeded()
         let creation = clock.now
         let expiration = lifetime.map { creation.addingTimeInterval($0) }
+        var added: [KeyType: CacheEntry<KeyType, CacheType>] = [:]
         for value in values {
             let entry = CacheEntry(
                 key: value.0,
@@ -374,9 +375,12 @@ public actor Cache<StorageEngineType: StorageEngine> {
                 cost: costLimit?.cost(of: value.1)
             )
             store(entry)
-            storageEngine.persist(entry)
+            added[entry.key] = entry
         }
         enforceLimits()
+        for entry in added.values where slots[entry.key] != nil {
+            storageEngine.persist(entry)
+        }
     }
 
     /// Adds a value to the cache for a key.
@@ -406,8 +410,10 @@ public actor Cache<StorageEngineType: StorageEngine> {
             cost: costLimit?.cost(of: value)
         )
         store(entry)
-        storageEngine.persist(entry)
         enforceLimits()
+        if slots[key] != nil {
+            storageEngine.persist(entry)
+        }
         return entry
     }
 
@@ -419,6 +425,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
     }
 
     /// Evicts entries when the cache exceeds its maximum count or cost.
+    ///
+    /// Additions call this method before persisting their entries, so entries it evicts
+    /// right away are never written to storage.
     private func enforceLimits() {
         if let maxCount, slots.count > maxCount {
             evictUntil(maxCount: maxCount)
