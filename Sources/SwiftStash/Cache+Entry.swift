@@ -3,26 +3,41 @@ import Foundation
 /// A cached value and the metadata used to manage it.
 public struct CacheEntry<KeyType: CacheKey, CachedType: Sendable>: Sendable {
 
-    /// The unique key identifying the cached value.
-    public private(set) var key: KeyType
-
-    /// The date when the entry was created.
-    public private(set) var creation: Date
-
-    /// The date when the entry was most recently accessed.
-    public private(set) var lastAccess: Date
-
-    /// The number of recorded accesses to this entry.
-    public private(set) var accessCount: Int64 = 0
-
-    /// The date when the entry expires regardless of the cache's eviction policy, if any.
-    public private(set) var expiration: Date?
-
-    /// The entry's cost under the cache's ``CostLimit``, or `nil` when the cache has no cost limit.
-    public internal(set) var cost: Int?
+    /// The entry's metadata, without its value.
+    private(set) var metadata: CacheEntryMetadata<KeyType>
 
     /// The value stored in the entry.
     public private(set) var value: CachedType
+
+    /// The unique key identifying the cached value.
+    public var key: KeyType {
+        metadata.key
+    }
+
+    /// The date when the entry was created.
+    public var creation: Date {
+        metadata.creation
+    }
+
+    /// The date when the entry was most recently accessed.
+    public var lastAccess: Date {
+        metadata.lastAccess
+    }
+
+    /// The number of recorded accesses to this entry.
+    public var accessCount: Int64 {
+        metadata.accessCount
+    }
+
+    /// The date when the entry expires regardless of the cache's eviction policy, if any.
+    public var expiration: Date? {
+        metadata.expiration
+    }
+
+    /// The entry's cost under the cache's ``CostLimit``, or `nil` when the cache has no cost limit.
+    public var cost: Int? {
+        metadata.cost
+    }
 
     /// Creates a cache entry with the current system date as its creation and last-access dates.
     ///
@@ -56,21 +71,28 @@ public struct CacheEntry<KeyType: CacheKey, CachedType: Sendable>: Sendable {
         expiration: Date? = nil,
         cost: Int? = nil
     ) {
-        self.key = key
+        self.init(
+            metadata: CacheEntryMetadata(
+                key: key,
+                creation: creation,
+                lastAccess: lastAccess,
+                accessCount: accessCount,
+                expiration: expiration,
+                cost: cost
+            ),
+            value: value
+        )
+    }
+
+    /// Creates an entry from its metadata and value.
+    init(metadata: CacheEntryMetadata<KeyType>, value: CachedType) {
+        self.metadata = metadata
         self.value = value
-        self.creation = creation
-        self.lastAccess = lastAccess
-        self.accessCount = accessCount
-        self.expiration = expiration
-        self.cost = cost
     }
 
     /// Records an access at a date.
     mutating func updateLastAccess(at date: Date) {
-        lastAccess = date
-        if accessCount < .max {
-            accessCount += 1
-        }
+        metadata.updateLastAccess(at: date)
     }
 }
 
@@ -131,33 +153,5 @@ public struct CacheEntryMetadata<KeyType: CacheKey>: Sendable {
         if accessCount < .max {
             accessCount += 1
         }
-    }
-}
-
-extension CacheEntry {
-
-    /// Creates an entry from its metadata and value.
-    init(metadata: CacheEntryMetadata<KeyType>, value: CachedType) {
-        self.init(
-            key: metadata.key,
-            value: value,
-            creation: metadata.creation,
-            lastAccess: metadata.lastAccess,
-            accessCount: metadata.accessCount,
-            expiration: metadata.expiration,
-            cost: metadata.cost
-        )
-    }
-
-    /// The entry's metadata, without its value.
-    var metadata: CacheEntryMetadata<KeyType> {
-        CacheEntryMetadata(
-            key: key,
-            creation: creation,
-            lastAccess: lastAccess,
-            accessCount: accessCount,
-            expiration: expiration,
-            cost: cost
-        )
     }
 }
