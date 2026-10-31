@@ -7,7 +7,7 @@ import Foundation
 #endif
 
 #if canImport(os)
-    import os.log
+    import os
 #endif
 
 private let diskStorageWritingOptions: Data.WritingOptions = [.atomic]
@@ -449,8 +449,16 @@ private func isPermissionDenied(_ error: any Error) -> Bool {
     return error.code == .fileReadNoPermission || error.code == .fileWriteNoPermission
 }
 
+#if canImport(os)
+    private let logger = Logger(subsystem: "SwiftStash", category: "DiskStorageEngine")
+#endif
+
+/// Reports an error the engine recovered from, to the unified log on Apple platforms and to
+/// standard error elsewhere.
 private func log(_ error: any Error) {
     #if canImport(os)
-        os_log("%{public}@", log: .default, type: .error, String(describing: error))
+        logger.error("\(String(describing: error), privacy: .public)")
+    #else
+        FileHandle.standardError.write(Data("SwiftStash: \(error)\n".utf8))
     #endif
 }
