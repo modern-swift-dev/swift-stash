@@ -31,7 +31,7 @@ let storage = DiskStorageEngine(
 let cache = Cache(storageEngine: storage)
 ```
 
-Encryption works with any serializer and any writing options. Without an encryption key, the engine behaves exactly as before. On Linux, Android, and Windows, `SymmetricKey` comes from [swift-crypto](https://github.com/apple/swift-crypto), which SwiftStash doesn't re-export. Add it to your package for the platforms without CryptoKit, with a version range that overlaps SwiftStash's, and import it in place of CryptoKit, as the [encrypted disk cache example](/docs/swift-stash/examples/#encrypted-disk-cache) does.
+Encryption works with any serializer and any writing options. Without an encryption key, the engine behaves exactly as before. On Linux, `SymmetricKey` comes from [swift-crypto](https://github.com/apple/swift-crypto), which SwiftStash doesn't re-export. Add it to your package for the platforms without CryptoKit, with a version range that overlaps SwiftStash's, and import it in place of CryptoKit, as the [encrypted disk cache example](/docs/swift-stash/examples/#encrypted-disk-cache) does.
 
 Package.swift
 
@@ -39,7 +39,7 @@ Package.swift
 .product(
     name: "Crypto",
     package: "swift-crypto",
-    condition: .when(platforms: [.linux, .android, .windows, .openbsd, .wasi])
+    condition: .when(platforms: [.linux, .openbsd, .wasi])
 )
 ```
 
@@ -68,7 +68,7 @@ Reads stay fast. Creating a cache decrypts only entry headers, and values are de
 Encryption protects data at rest:
 
 - **Forensic extraction.** Under the default file protection class, files stay readable once a device has been unlocked after boot, including by forensic extraction tools. Encrypted entry files remain unreadable without your encryption key.
-- **Platforms without sandbox encryption.** On Linux, Android, and Windows, the operating system doesn't guarantee encryption at rest.
+- **Platforms without sandbox encryption.** On Linux, the operating system doesn't guarantee encryption at rest.
 - **Audit requirements.** Compliance frameworks such as OWASP MASVS-STORAGE and PCI DSS, and internal security audits, often require application-layer encryption of data at rest, whatever the operating system provides.
 
 It doesn't protect against:

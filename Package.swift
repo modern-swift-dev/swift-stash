@@ -27,7 +27,7 @@ let package = Package(
                 .product(
                     name: "Crypto",
                     package: "swift-crypto",
-                    condition: .when(platforms: [.linux, .android, .windows, .openbsd, .wasi])
+                    condition: .when(platforms: [.linux, .openbsd, .wasi])
                 )
             ]
         ),

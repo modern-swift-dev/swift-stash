@@ -18,7 +18,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 - CI coverage for Swift 6.0, tvOS, watchOS, visionOS, and the example packages.
 - Per-entry lifetimes: an `expiresAfter` parameter on the `add` methods, and `CacheEntry.expiration`. An entry expires at its own expiration date or at the policy's threshold, whichever comes first. Disk storage persists the expiration.
 - Cost limits: a `costLimit` parameter on `Cache.init` takes a maximum total cost and a function that computes each value's cost. The cache evicts entries in policy order after each addition to stay within the limit. `Cache.totalCost` and `CacheEntry.cost` report the costs.
-- An encrypted disk cache example. On Linux, Android, and Windows, apps add swift-crypto to their own package to create a `SymmetricKey`; SwiftStash doesn't re-export it.
+- An encrypted disk cache example. On Linux, apps add swift-crypto to their own package to create a `SymmetricKey`; SwiftStash doesn't re-export it.
 - `DiskStorageEngine.init(directory:keyType:serializer:options:encryptionKey:)`, which takes writing options for a typed key without spelling out the engine's generic parameters.
 - Entry file encryption: every `DiskStorageEngine` initializer accepts an optional `encryptionKey`. With one, each entry file is encrypted with AES-256-GCM, including its cache key and entry metadata, and named with a keyed hash of its cache key. SwiftStash doesn't create or store encryption keys; the app supplies its own. An encryption key shorter than 256 bits stops the process. The [Encrypting entries on disk](https://modern-swift-dev.github.io/docs/swift-stash/documentation/encrypting-entries-on-disk/) guide covers the threat model, recommended practices, and sample code for storing an encryption key in the Keychain.
 - Lazy loading: a cache backed by `DiskStorageEngine` reads only entry metadata when it's created and reads each value on first use. `Cache.unloadValues()` releases loaded values from memory, and on Apple platforms the cache calls it whenever the system reports memory pressure. Custom storage engines can opt in by implementing the new `StorageEngine` requirements `loadMetadata()` and `loadValue(for:)`, which have default implementations, and returning `CacheEntryMetadata`. When `loadValue(for:)` returns `nil`, the cache forgets the entry without deleting it from storage, so engines remove stored entries they can't read.
@@ -58,6 +58,7 @@ These are breaking changes. Each removed API has a replacement:
 - `CacheableDataType` is removed; use `Sendable`.
 - The `Cache` subscript setter is removed, since code outside the cache can't call it. Use `add(_:for:expiresAfter:)` and `remove(_:)`.
 - `StringDiskStorageSerializer<NSString>` is replaced by `TextDiskStorageSerializer`, and `StringDiskStorageSerializerError` is renamed `TextDiskStorageSerializerError`.
+- Android and Windows are no longer supported. The package no longer declares dependencies for them, and they were never built or tested.
 
 ### Fixed
 
