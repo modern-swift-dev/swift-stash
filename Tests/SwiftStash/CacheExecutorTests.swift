@@ -7,6 +7,11 @@ extension Cache {
     func isRunningOnItsQueue() -> Bool {
         executor.isCurrent
     }
+
+    /// The number of entries, read synchronously within the cache's isolation.
+    func slotsCount() -> Int {
+        count
+    }
 }
 
 /// Lets a storage engine check, after the cache is created, whether it runs on the cache's queue.
@@ -78,6 +83,17 @@ struct CacheExecutorTests {
 
         #expect(await cache.isRunningOnItsQueue())
         #expect(!cache.executor.isCurrent)
+    }
+
+    @Test func codeDispatchedToTheQueueIsIsolatedToTheCache() async {
+        let cache = Cache(storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
+        await cache.add("value", for: "key")
+
+        let count = cache.executor.queue.sync {
+            cache.assumeIsolated { $0.slotsCount() }
+        }
+
+        #expect(count == 1)
     }
 
     @Test func eachCacheHasItsOwnQueue() async {

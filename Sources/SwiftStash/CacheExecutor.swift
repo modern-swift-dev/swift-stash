@@ -9,7 +9,8 @@ final class CacheExecutor: SerialExecutor, @unchecked Sendable {
     // Unchecked: both properties are immutable after initialization, and DispatchSpecificKey
     // isn't marked Sendable.
 
-    private let queue: DispatchQueue
+    /// The serial queue that runs the cache's jobs
+    let queue: DispatchQueue
     private let queueKey = DispatchSpecificKey<Void>()
 
     init(label: String) {
@@ -27,6 +28,14 @@ final class CacheExecutor: SerialExecutor, @unchecked Sendable {
 
     func asUnownedSerialExecutor() -> UnownedSerialExecutor {
         UnownedSerialExecutor(ordinary: self)
+    }
+
+    /// Stops the process unless the calling code runs on this executor's queue.
+    ///
+    /// Swift calls this method when it can't tell from the current task whether code is isolated
+    /// to the cache, such as `assumeIsolated(_:)` in a block dispatched to the queue directly.
+    func checkIsolated() {
+        dispatchPrecondition(condition: .onQueue(queue))
     }
 
     /// Whether the calling code runs on this executor's queue.
