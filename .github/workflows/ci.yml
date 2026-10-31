@@ -67,27 +67,6 @@ jobs:
       - name: Release tests
         run: swift test -c release
 
-  apple-build:
-    name: build (${{ matrix.platform }})
-    runs-on: macos-26
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [tvOS, watchOS, visionOS]
-    steps:
-      - uses: actions/checkout@v6
-      - name: Install xcbeautify
-        run: |
-          brew install mint
-          mint install cpisciotta/xcbeautify
-      - name: Build for ${{ matrix.platform }}
-        env:
-          PLATFORM: ${{ matrix.platform }}
-        run: |
-          xcodebuild build -scheme SwiftStash-Package -destination "generic/platform=$PLATFORM" 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
-
   apple:
     runs-on: macos-26
     env:
@@ -100,6 +79,15 @@ jobs:
           - platform: iOS
             simulator-name: iPhone 17 Pro
             runtime-platform: iOS
+          - platform: tvOS
+            simulator-name: Apple TV 4K (3rd generation)
+            runtime-platform: tvOS
+          - platform: watchOS
+            simulator-name: Apple Watch Series 11 (46mm)
+            runtime-platform: watchOS
+          - platform: visionOS
+            simulator-name: Apple Vision Pro
+            runtime-platform: visionOS
     steps:
       - uses: actions/checkout@v6
       - name: Install xcbeautify

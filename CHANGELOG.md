@@ -15,7 +15,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 - A `maxCount` parameter on `Cache.init` that evicts down to a maximum entry count after each addition.
 - `TextDiskStorageSerializer`, a non-generic replacement for `StringDiskStorageSerializer`.
 - An `accessCount` parameter on `CacheEntry.init(key:value:creation:lastAccess:)`.
-- CI coverage for Swift 6.0, tvOS, watchOS, visionOS, and the example packages.
+- CI coverage for Swift 6.0, the example packages, and tests on tvOS, watchOS, and visionOS simulators.
 - Per-entry lifetimes: an `expiresAfter` parameter on the `add` methods, and `CacheEntry.expiration`. An entry expires at its own expiration date or at the policy's threshold, whichever comes first. Disk storage persists the expiration.
 - Cost limits: a `costLimit` parameter on `Cache.init` takes a maximum total cost and a function that computes each value's cost. The cache evicts entries in policy order after each addition to stay within the limit. `Cache.totalCost` and `CacheEntry.cost` report the costs.
 - An encrypted disk cache example. On Linux, apps add swift-crypto to their own package to create a `SymmetricKey`; SwiftStash doesn't re-export it.
