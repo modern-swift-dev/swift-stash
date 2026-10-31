@@ -75,7 +75,7 @@ It doesn't protect against:
 
 - **A compromised running process.** Code running inside your app can read the encryption key, the cache, and its decrypted values in memory.
 - **The Keychain on a jailbroken device.** An attacker who can read the Keychain can read the encryption key stored in it.
-- **Rollback.** An attacker can replace an entry file with an older copy that the same encryption key sealed. The cache then returns the older value and entry metadata.
+- **Rollback.** An attacker can replace an entry file with an older copy that the same encryption key sealed. The cache then returns the older value and entry metadata. Because the entry header and the value are sealed separately, an attacker can also pair an older sealed value with the file's current entry header, so an older value can be returned with newer dates, such as a later expiration.
 - **Sizes and counts.** Value sizes and the number of entries remain visible on disk.
 
 ## Recommended practices
