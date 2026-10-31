@@ -262,7 +262,7 @@ public class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Serializ
             let url = entryFileURL(for: entry.key)
             let header = EntryHeader(metadata: entry.metadata)
             let diskData = try format.encode(header: header, value: serializer.serialize(entry.value), for: url)
-            try diskData.write(to: url, options: writingOptions)
+            try write(diskData, to: url)
             currentFiles[entry.key] = url
             removeLegacyFiles(for: entry.key, keeping: url)
             return true
@@ -296,7 +296,7 @@ public class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Serializ
             if try format.overwriteHeader(of: currentURL, with: header) {
                 return true
             }
-            try format.encode(header: header, keepingValueOf: currentURL, for: url).write(to: url, options: writingOptions)
+            try write(format.encode(header: header, keepingValueOf: currentURL, for: url), to: url)
             currentFiles[metadata.key] = url
             removeLegacyFiles(for: metadata.key, keeping: url)
             return true
@@ -322,6 +322,20 @@ public class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Serializ
         }
         for url in contents where url.pathExtension == "cache_entry" {
             try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// Writes an entry file, first recreating the storage directory if it has been removed, as
+    /// when the system purges caches to free space.
+    private func write(_ data: Data, to url: URL) throws {
+        do {
+            try data.write(to: url, options: writingOptions)
+        } catch {
+            guard !FileManager.default.fileExists(atPath: directory.path) else {
+                throw error
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try data.write(to: url, options: writingOptions)
         }
     }
 
@@ -389,7 +403,7 @@ public class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Serializ
             }
             do {
                 let file = try format.decodeFile(at: scanned.url)
-                try format.encode(header: file.header, value: file.value, for: url).write(to: url, options: writingOptions)
+                try write(format.encode(header: file.header, value: file.value, for: url), to: url)
                 currentFiles[key] = url
                 removeLegacyFiles(for: key, keeping: url)
             } catch {

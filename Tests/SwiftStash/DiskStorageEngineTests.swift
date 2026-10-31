@@ -53,6 +53,29 @@ struct DiskStorageEngineTests {
         #expect(engine.load().map(\.value) == ["testValue"])
     }
 
+    @Test func persistRecreatesARemovedDirectory() throws {
+        let dirName = directories.make("TestRemovedDirectory")
+        let engine = DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer())
+        #expect(engine.persist(CacheEntry(key: "before", value: "value")))
+
+        try FileManager.default.removeItem(at: URL.swiftStashCacheDirectory.appendingPathComponent(dirName))
+
+        #expect(engine.persist(CacheEntry(key: "after", value: "value")))
+        #expect(engine.load().map(\.key) == ["after"])
+    }
+
+    @Test func cacheKeepsPersistingAfterItsDirectoryIsRemoved() async throws {
+        let dirName = directories.make("TestCacheRemovedDirectory")
+        let cache = Cache(storageEngine: DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer()))
+        await cache.add("value", for: "before")
+
+        try FileManager.default.removeItem(at: URL.swiftStashCacheDirectory.appendingPathComponent(dirName))
+        await cache.add("value", for: "after")
+        #expect(await cache["after"] == "value")
+
+        #expect(DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer()).load().map(\.key) == ["after"])
+    }
+
     @Test func longKeysPersistAndLoad() {
         let dirName = directories.make("TestLongKeys")
         let engine = createEngineWithDirectory(dirName)
