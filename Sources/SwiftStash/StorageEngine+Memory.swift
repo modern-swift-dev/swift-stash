@@ -1,10 +1,10 @@
 import Foundation
 
-/// A no-op implementation of ``StorageEngine``.
+/// A storage engine for caches that keep their entries in memory only.
 ///
-/// This engine does not retain entries: ``load()`` always returns an empty array,
-/// ``persist(_:)`` always succeeds, and ``delete(_:)`` and ``clear()`` have no effect.
-/// It is useful where a cache needs no backing storage, such as tests.
+/// The ``Cache`` itself holds its entries in memory; this engine persists nothing, so entries
+/// last only as long as the cache. ``load()`` always returns an empty array, ``persist(_:)``
+/// always succeeds, and ``delete(_:)``, ``delete(forKey:)``, and ``clear()`` have no effect.
 ///
 /// Example:
 /// ```swift
