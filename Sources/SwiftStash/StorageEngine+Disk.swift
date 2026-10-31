@@ -20,6 +20,11 @@ private let diskStorageWritingOptions: Data.WritingOptions = [.atomic]
 /// named directory when it is initialized. Apps store entries under their bundle
 /// identifier; processes without one, such as command-line tools, use their process name.
 ///
+/// Give each engine a directory of its own. Engines with the same key type, value type, serializer
+/// type, and encryption key can use one directory at the same time. Creating an engine for a
+/// directory that a live engine with another configuration uses stops the process, since each
+/// would delete the other's entry files as unreadable.
+///
 /// Pass an encryption key to encrypt every entry file, including its cache key and entry
 /// metadata, with AES-256-GCM, and to name each file with a keyed hash of its cache key.
 /// SwiftStash doesn't create or store encryption keys; the app supplies its own.
@@ -52,6 +57,9 @@ public class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Serializ
     /// The file holding each key's newest entry, which isn't the canonical file only when migrating it failed.
     private var currentFiles: [KeyType: URL] = [:]
     private var hasLoaded = false
+
+    /// The path this engine claimed in ``DirectoryRegistry``
+    private let claimedPath: String
 
     /// Creates an engine that stores entries in a named directory below the app cache directory.
     ///
@@ -143,6 +151,21 @@ public class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Serializ
         writingOptions = options
         self.serializer = serializer
         format = EntryFileFormat(encryptionKey: encryptionKey)
+        claimedPath = self.directory.standardizedFileURL.resolvingSymlinksInPath().path
+        let configuration = DiskStorageConfiguration(
+            keyType: ObjectIdentifier(KeyType.self),
+            valueType: ObjectIdentifier(StoredType.self),
+            serializerType: ObjectIdentifier(Serializer.self),
+            fileNameProbe: format.fileName(for: "")
+        )
+        precondition(
+            DirectoryRegistry.shared.claim(claimedPath, for: configuration),
+            "Another DiskStorageEngine with a different key type, value type, serializer, or encryption key uses \(claimedPath); engines sharing a directory delete each other's entries"
+        )
+    }
+
+    deinit {
+        DirectoryRegistry.shared.release(claimedPath)
     }
 
     /// Loads decodable cache-entry files from the storage directory.

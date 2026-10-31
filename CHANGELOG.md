@@ -54,6 +54,7 @@ These are breaking changes. Each removed API has a replacement:
 
 ### Fixed
 
+- Two `DiskStorageEngine` instances with different key types, value types, serializers, or encryption keys could share a directory and delete each other's entry files as unreadable. Creating an engine for a directory that a live engine with another configuration uses now stops the process. Engines with the same configuration can still share a directory.
 - `DiskStorageEngine` no longer deletes entry files it can't open, such as files written with `.completeFileProtection` and read while the device is locked. It leaves them in place, and a cache treats their entries as missing.
 - Keys longer than about 190 bytes could not be persisted on Linux, because their filenames exceeded the file-system limit.
 - `DiskStorageEngine.persist(_:)` produced an unused-result warning.

@@ -303,17 +303,19 @@ struct DiskStorageEngineTests {
         let dirName = directories.make("TestCompatibleKey")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(dirName)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let stringEngine = DiskStorageEngine<String, String, TextDiskStorageSerializer>(
-            directory: dirName,
-            serializer: TextDiskStorageSerializer()
-        )
+        do {
+            let stringEngine = DiskStorageEngine<String, String, TextDiskStorageSerializer>(
+                directory: dirName,
+                serializer: TextDiskStorageSerializer()
+            )
+            #expect(stringEngine.persist(CacheEntry(key: "known", value: "string")))
+        }
         let enumEngine = DiskStorageEngine<TestKey, String, TextDiskStorageSerializer>(
             directory: dirName,
             keyType: TestKey.self,
             serializer: TextDiskStorageSerializer()
         )
 
-        #expect(stringEngine.persist(CacheEntry(key: "known", value: "string")))
         #expect(enumEngine.persist(CacheEntry(key: .known, value: "enum")))
 
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
@@ -327,17 +329,19 @@ struct DiskStorageEngineTests {
         let dirName = directories.make("TestUnknownEnumKey")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(dirName)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let stringEngine = DiskStorageEngine<String, String, TextDiskStorageSerializer>(
-            directory: dirName,
-            serializer: TextDiskStorageSerializer()
-        )
+        do {
+            let stringEngine = DiskStorageEngine<String, String, TextDiskStorageSerializer>(
+                directory: dirName,
+                serializer: TextDiskStorageSerializer()
+            )
+            #expect(stringEngine.persist(CacheEntry(key: "unknown", value: "value")))
+        }
         let enumEngine = DiskStorageEngine<TestKey, String, TextDiskStorageSerializer>(
             directory: dirName,
             keyType: TestKey.self,
             serializer: TextDiskStorageSerializer()
         )
 
-        #expect(stringEngine.persist(CacheEntry(key: "unknown", value: "value")))
         #expect(enumEngine.load().isEmpty)
 
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []

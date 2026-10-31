@@ -152,7 +152,10 @@ struct EncryptedDiskStorageEngineTests {
             case known
         }
         let name = directories.make("TestEncryptedInitializers")
-        let stringEngine = DiskStorageEngine(directory: name, serializer: TextDiskStorageSerializer(), encryptionKey: encryptionKey)
+        do {
+            let stringEngine = DiskStorageEngine(directory: name, serializer: TextDiskStorageSerializer(), encryptionKey: encryptionKey)
+            #expect(stringEngine.persist(CacheEntry(key: "known", value: "value")))
+        }
         let typedEngine = DiskStorageEngine(directory: name, keyType: Key.self, serializer: TextDiskStorageSerializer(), encryptionKey: encryptionKey)
         let typedEngineWithOptions = DiskStorageEngine(
             directory: name,
@@ -161,8 +164,6 @@ struct EncryptedDiskStorageEngineTests {
             options: [.atomic],
             encryptionKey: encryptionKey
         )
-
-        #expect(stringEngine.persist(CacheEntry(key: "known", value: "value")))
 
         #expect(typedEngine.load().first?.value == "value")
         #expect(typedEngineWithOptions.load().first?.value == "value")
