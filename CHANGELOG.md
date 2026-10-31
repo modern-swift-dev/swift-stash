@@ -54,6 +54,7 @@ These are breaking changes. Each removed API has a replacement:
 
 ### Fixed
 
+- `NetworkTimeClock.now` read Kronos's state from each cache's queue while Kronos updated it on the main thread, a data race. The clock now reads Kronos only on the main thread and advances the synchronized date with a monotonic clock. `synchronize()` starts synchronization on the main queue.
 - `DiskStorageEngine` recreates its directory when a write finds it removed, for example by the system purging caches. Before, the engine stopped persisting entries until the app relaunched.
 - Two `DiskStorageEngine` instances with different key types, value types, serializers, or encryption keys could share a directory and delete each other's entry files as unreadable. Creating an engine for a directory that a live engine with another configuration uses now stops the process. Engines with the same configuration can still share a directory.
 - `DiskStorageEngine` no longer deletes entry files it can't open, such as files written with `.completeFileProtection` and read while the device is locked. It leaves them in place, and a cache treats their entries as missing.

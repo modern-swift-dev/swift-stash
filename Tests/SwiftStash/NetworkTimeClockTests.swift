@@ -1,0 +1,50 @@
+import Foundation
+@testable import SwiftStash
+import Testing
+
+#if canImport(Kronos)
+
+    struct NetworkTimeClockTests {
+
+        @Test func usesTheSystemDateUntilSynchronized() {
+            let clock = NetworkTimeClock()
+
+            #expect(abs(clock.now.timeIntervalSinceNow) < 1)
+        }
+
+        @Test func advancesFromTheSynchronizedDate() async throws {
+            let clock = NetworkTimeClock()
+            let synchronized = Date(timeIntervalSince1970: 1000)
+
+            clock.record(synchronized)
+            let first = clock.now
+            try await Task.sleep(for: .milliseconds(10))
+            let second = clock.now
+
+            #expect(first >= synchronized)
+            #expect(first.timeIntervalSince(synchronized) < 1)
+            #expect(second > first)
+        }
+
+        @Test func readsWhileSynchronizingConcurrently() async {
+            let clock = NetworkTimeClock()
+
+            await withTaskGroup(of: Void.self) { group in
+                for index in 0 ..< 8 {
+                    group.addTask {
+                        for iteration in 0 ..< 1000 {
+                            if index == 0 {
+                                clock.record(Date(timeIntervalSince1970: Double(iteration)))
+                            } else {
+                                _ = clock.now
+                            }
+                        }
+                    }
+                }
+            }
+
+            #expect(clock.now.timeIntervalSince1970 < 1000)
+        }
+    }
+
+#endif
