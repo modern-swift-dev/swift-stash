@@ -6,6 +6,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Added
 
+- `Cache.value(for:expiresAfter:orFetch:)`, which returns a cached value or fetches, adds, and returns it. Concurrent calls for the same key share one fetch, and a fetch that throws adds nothing.
 - `DiskStorageEngine.init(directory:keyType:serializer:options:encryptionKey:)` with a directory `URL`, to store entries outside the app cache directory, such as in Application Support or an app group container.
 - `CacheClock`, a protocol for the cache's source of time, and a `clock` parameter on `Cache.init`.
 - `ManualClock`, an independent clock for testing expiration and eviction.

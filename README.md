@@ -74,6 +74,14 @@ let currentProfile = await cache[.current]
 
 `String` also conforms to `CacheKey`. A custom key can conform by providing a lossless `stringValue` representation and `init?(stringValue:)`.
 
+To fetch a value only when the cache doesn't hold it, use `value(for:expiresAfter:orFetch:)`. Concurrent calls for the same key share one fetch, and a fetch that throws caches nothing:
+
+```swift
+let profile = try await cache.value(for: .current, expiresAfter: 600) {
+    try await api.currentProfile()
+}
+```
+
 ## Storage engines
 
 `MemoryStorageEngine` gives the cache no persistent backing. Values remain in the `Cache` actor until they are removed or the cache is released.

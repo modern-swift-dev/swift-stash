@@ -106,6 +106,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// The entries, each with its value once loaded
     private var slots: [KeyType: Slot] = [:]
 
+    /// The fetches in progress for ``value(for:expiresAfter:orFetch:)``, by key
+    private var fetches: [KeyType: Task<CacheType, any Error>] = [:]
+
     /// An entry's metadata, and its value once loaded from storage
     private struct Slot {
         var metadata: CacheEntryMetadata<KeyType>
@@ -415,6 +418,47 @@ public actor Cache<StorageEngineType: StorageEngine> {
             storageEngine.persist(entry)
         }
         return entry
+    }
+
+    /// Returns the value for a key, fetching and adding it when the cache holds no unexpired value.
+    ///
+    /// Reading a cached value records an access, like the subscript. While a fetch for a key is in
+    /// progress, other calls for that key wait for it instead of starting another, and receive its
+    /// value or error. A fetch that throws adds nothing. Cancelling a caller doesn't cancel the
+    /// fetch, which other callers may be waiting for. A value fetched while its key is removed is
+    /// still added when the fetch completes.
+    ///
+    /// Example:
+    /// ```swift
+    /// let profile = try await cache.value(for: userID, expiresAfter: 600) {
+    ///     try await api.profile(for: userID)
+    /// }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - key: The key identifying the value.
+    ///   - lifetime: The number of seconds after which a fetched value expires, even if the eviction
+    ///     policy's threshold hasn't been reached. Pass `nil`, the default, to rely on the policy alone.
+    ///   - fetch: Produces the value when the cache doesn't hold it.
+    /// - Returns: The cached or fetched value.
+    /// - Throws: The error thrown by `fetch`.
+    public func value(
+        for key: KeyType,
+        expiresAfter lifetime: TimeInterval? = nil,
+        orFetch fetch: @escaping @Sendable () async throws -> CacheType
+    ) async throws -> CacheType {
+        if let value = self[key] {
+            return value
+        }
+        if let fetching = fetches[key] {
+            return try await fetching.value
+        }
+        let fetching = Task { try await fetch() }
+        fetches[key] = fetching
+        defer { fetches[key] = nil }
+        let value = try await fetching.value
+        add(value, for: key, expiresAfter: lifetime)
+        return value
     }
 
     /// Inserts or replaces an entry, keeping the total cost up to date.
