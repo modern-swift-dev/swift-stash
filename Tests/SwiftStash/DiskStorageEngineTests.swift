@@ -76,6 +76,11 @@ struct DiskStorageEngineTests {
         #expect(DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer()).load().map(\.key) == ["after"])
     }
 
+    @Test func entryFileNamesAreTheLowercaseHexSHA256OfTheKey() {
+        #expect("key".cacheEntryFileName == "2c70e12b7a0646f92279f427c7b38e7334d8e5389cff167a1dc30e73f826b683.cache_entry")
+        #expect(entryFileName(digest: [0x00, 0x0F, 0xA0, 0xFF]) == "000fa0ff.cache_entry")
+    }
+
     @Test func longKeysPersistAndLoad() {
         let dirName = directories.make("TestLongKeys")
         let engine = createEngineWithDirectory(dirName)

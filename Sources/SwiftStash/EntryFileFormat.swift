@@ -306,7 +306,16 @@ extension String {
     }
 }
 
+/// The lowercase hexadecimal digits
+private let hexDigits = Array("0123456789abcdef".unicodeScalars)
+
 /// An entry file name made of a digest in lowercase hex.
 func entryFileName(digest: some Sequence<UInt8>) -> String {
-    digest.map { String(format: "%02x", $0) }.joined() + ".cache_entry"
+    var name = ""
+    name.reserveCapacity(64 + 12)
+    for byte in digest {
+        name.unicodeScalars.append(hexDigits[Int(byte >> 4)])
+        name.unicodeScalars.append(hexDigits[Int(byte & 0x0F)])
+    }
+    return name + ".cache_entry"
 }
