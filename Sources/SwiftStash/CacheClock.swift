@@ -3,12 +3,28 @@ import Foundation
 /// A source of the current date for a ``Cache``.
 ///
 /// The cache uses its clock to timestamp new entries and accesses, and to decide
-/// which entries have expired. Use ``NetworkTimeClock`` in production and
-/// ``ManualClock`` in tests.
+/// which entries have expired. Caches use ``SystemClock`` unless you pass another clock:
+/// `NetworkTimeClock`, from the `SwiftStashNetworkTime` library, for time that doesn't depend
+/// on the device's date setting, or ``ManualClock`` in tests.
 public protocol CacheClock: Sendable {
 
     /// The current date.
     var now: Date { get }
+}
+
+/// A clock that reads the system date.
+///
+/// This is the default clock of a ``Cache``. It is a wall clock, so its time moves when the
+/// system date changes, including when the user changes the device's date setting.
+public struct SystemClock: CacheClock {
+
+    /// Creates a system clock.
+    public init() {}
+
+    /// The current system date.
+    public var now: Date {
+        Date()
+    }
 }
 
 /// A clock whose date changes only when you set or advance it.

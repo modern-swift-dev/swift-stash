@@ -24,14 +24,13 @@ public struct CacheEntry<KeyType: CacheKey, CachedType: Sendable>: Sendable {
     /// The value stored in the entry.
     public private(set) var value: CachedType
 
-    /// Creates a cache entry with the current date of ``NetworkTimeClock/shared`` as its
-    /// creation and last-access dates.
+    /// Creates a cache entry with the current system date as its creation and last-access dates.
     ///
     /// - Parameters:
     ///   - key: The unique key identifying the value.
     ///   - value: The value to store.
     public init(key: KeyType, value: CachedType) {
-        let now = NetworkTimeClock.shared.now
+        let now = Date()
         self.init(key: key, value: value, creation: now, lastAccess: now)
     }
 

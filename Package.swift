@@ -12,7 +12,8 @@ let package = Package(
         .visionOS(.v1)
     ],
     products: [
-        .library(name: "SwiftStash", targets: ["SwiftStash"])
+        .library(name: "SwiftStash", targets: ["SwiftStash"]),
+        .library(name: "SwiftStashNetworkTime", targets: ["SwiftStashNetworkTime"])
     ],
     dependencies: [
         .package(url: "https://github.com/MobileNativeFoundation/Kronos.git", .upToNextMajor(from: "4.3.1")),
@@ -24,18 +25,29 @@ let package = Package(
             name: "SwiftStash",
             dependencies: [
                 .product(
-                    name: "Kronos",
-                    package: "Kronos",
-                    condition: .when(platforms: [.iOS, .macOS, .tvOS, .macCatalyst])
-                ),
-                .product(
                     name: "Crypto",
                     package: "swift-crypto",
                     condition: .when(platforms: [.linux, .android, .windows, .openbsd, .wasi])
                 )
             ]
         ),
-        .testTarget(name: "SwiftStashTests", dependencies: ["SwiftStash"])
+        .target(
+            name: "SwiftStashNetworkTime",
+            dependencies: [
+                "SwiftStash",
+                .product(
+                    name: "Kronos",
+                    package: "Kronos",
+                    condition: .when(platforms: [.iOS, .macOS, .tvOS, .macCatalyst])
+                )
+            ]
+        ),
+        .testTarget(name: "SwiftStashTests", dependencies: ["SwiftStash"], path: "Tests/SwiftStash"),
+        .testTarget(
+            name: "SwiftStashNetworkTimeTests",
+            dependencies: ["SwiftStashNetworkTime"],
+            path: "Tests/SwiftStashNetworkTime"
+        )
     ],
     swiftLanguageModes: [.v6]
 )

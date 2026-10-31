@@ -1,4 +1,5 @@
 import Foundation
+public import SwiftStash
 
 #if canImport(Kronos)
     private import Kronos
@@ -6,16 +7,17 @@ import Foundation
 
 /// A shared wall clock that uses NTP time when available.
 ///
-/// This is the default clock of a ``Cache``. On platforms where Kronos is available,
+/// Pass this clock to a `Cache` so expiration doesn't depend on the device's date setting.
+/// On platforms where Kronos is available,
 /// the clock returns its synchronized time after synchronization succeeds and
 /// otherwise falls back to the system date. It is a wall clock, so its time can
 /// move backward when the system date or the synchronized time changes.
 ///
-/// To control time in tests, pass a ``ManualClock`` to the cache instead.
+/// To control time in tests, pass a `ManualClock` to the cache instead.
 public final class NetworkTimeClock: CacheClock, @unchecked Sendable {
     // Unchecked: `reference` is only accessed while holding `lock`.
 
-    /// The process-wide clock used by caches that don't specify one.
+    /// The process-wide network time clock.
     public static let shared = NetworkTimeClock()
 
     private let lock = NSLock()

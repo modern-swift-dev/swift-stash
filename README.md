@@ -35,6 +35,12 @@ Then add `SwiftStash` to the dependencies of your target:
 )
 ```
 
+To use network time for expiration, also add the `SwiftStashNetworkTime` library, which depends on [Kronos](https://github.com/MobileNativeFoundation/Kronos):
+
+```swift
+.product(name: "SwiftStashNetworkTime", package: "swift-stash")
+```
+
 ## Quick start
 
 ```swift
@@ -143,13 +149,20 @@ let images = Cache(
 
 ## Time
 
-A cache reads the time from its clock, which defaults to `NetworkTimeClock.shared`. That clock uses the system date until you synchronize it with network time. On iOS, macOS, tvOS, and Mac Catalyst, synchronize it once early in your app's lifetime so expiration doesn't depend on the device's date setting:
+A cache reads the time from its clock, which defaults to `SystemClock`, the system date. So that expiration doesn't depend on the device's date setting, pass `NetworkTimeClock.shared` from the `SwiftStashNetworkTime` library, and synchronize it once early in your app's lifetime:
 
 ```swift
+import SwiftStashNetworkTime
+
 NetworkTimeClock.shared.synchronize()
+
+let cache = Cache(
+    storageEngine: MemoryStorageEngine<String, String>(),
+    clock: NetworkTimeClock.shared
+)
 ```
 
-Synchronization uses [Kronos](https://github.com/MobileNativeFoundation/Kronos) to query NTP servers and finishes in the background; the clock keeps using the system date until it succeeds. On watchOS, visionOS, and Linux, the clock always uses the system date.
+Synchronization uses [Kronos](https://github.com/MobileNativeFoundation/Kronos) to query NTP servers from the main run loop and finishes in the background; the clock keeps using the system date until it succeeds. On watchOS, visionOS, and Linux, the clock always uses the system date.
 
 ### Testing
 

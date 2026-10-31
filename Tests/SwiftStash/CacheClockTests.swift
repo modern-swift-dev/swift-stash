@@ -29,10 +29,13 @@ struct CacheClockTests {
         #expect(clock.now == before)
     }
 
-    @Test func networkTimeClockFollowsRealTime() async throws {
-        let before = NetworkTimeClock.shared.now
+    @Test func systemClockFollowsTheSystemDate() async throws {
+        let clock = SystemClock()
+        #expect(abs(clock.now.timeIntervalSinceNow) < 1)
+
+        let before = clock.now
         try await Task.sleep(for: .milliseconds(10))
-        #expect(NetworkTimeClock.shared.now > before)
+        #expect(clock.now > before)
     }
 
     @Test func cacheTimestampsEntriesWithItsClock() async {

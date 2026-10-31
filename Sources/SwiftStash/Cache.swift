@@ -137,7 +137,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// - Parameters:
     ///   - policy: The policy used by ``evictExpired()`` and ``evictUntil(maxCount:)``. Defaults to LRU with a 300-second threshold.
     ///   - storageEngine: The storage engine that loads and persists cache entries.
-    ///   - clock: The clock used to timestamp entries and find expired ones. Defaults to ``NetworkTimeClock/shared``.
+    ///   - clock: The clock used to timestamp entries and find expired ones. Defaults to ``SystemClock``.
     ///   - maxCount: The maximum number of entries to keep. After each addition, the cache calls
     ///     ``evictUntil(maxCount:)`` with this value when it holds more entries. Pass `nil`, the default,
     ///     to keep any number of entries. Entries loaded from storage aren't evicted until the next addition.
@@ -150,7 +150,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     public init(
         policy: EvictionPolicy = .lru(threshold: 300),
         storageEngine: StorageEngineType,
-        clock: any CacheClock = NetworkTimeClock.shared,
+        clock: any CacheClock = SystemClock(),
         maxCount: Int? = nil,
         costLimit: CostLimit<CacheType>? = nil
     ) {

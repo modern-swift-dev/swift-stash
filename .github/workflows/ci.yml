@@ -86,7 +86,7 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
-          xcodebuild build -scheme SwiftStash -destination "generic/platform=$PLATFORM" 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
+          xcodebuild build -scheme SwiftStash-Package -destination "generic/platform=$PLATFORM" 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
 
   apple:
     runs-on: macos-26
@@ -161,7 +161,7 @@ jobs:
             destination="id=$SIMULATOR_ID"
           fi
 
-          xcodebuild build -scheme SwiftStash -destination "$destination" 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
+          xcodebuild build -scheme SwiftStash-Package -destination "$destination" 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
       - name: Test on ${{ matrix.platform }}
         env:
           SIMULATOR_ID: ${{ steps.simulator.outputs.device-id }}
@@ -172,4 +172,4 @@ jobs:
             destination="id=$SIMULATOR_ID"
           fi
 
-          xcodebuild test -scheme SwiftStash -destination "$destination" 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
+          xcodebuild test -scheme SwiftStash-Package -destination "$destination" 2>&1 | mint run --no-install cpisciotta/xcbeautify -q

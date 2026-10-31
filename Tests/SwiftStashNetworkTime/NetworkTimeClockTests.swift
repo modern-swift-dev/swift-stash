@@ -1,5 +1,5 @@
 import Foundation
-@testable import SwiftStash
+@testable import SwiftStashNetworkTime
 import Testing
 
 #if canImport(Kronos)
@@ -48,3 +48,12 @@ import Testing
     }
 
 #endif
+
+struct SharedNetworkTimeClockTests {
+
+    @Test func sharedClockFollowsRealTime() async throws {
+        let before = NetworkTimeClock.shared.now
+        try await Task.sleep(for: .milliseconds(10))
+        #expect(NetworkTimeClock.shared.now > before)
+    }
+}
