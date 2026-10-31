@@ -81,6 +81,22 @@ struct DiskStorageEngineTests {
         #expect(entryFileName(digest: [0x00, 0x0F, 0xA0, 0xFF]) == "000fa0ff.cache_entry")
     }
 
+    @Test func entriesSurviveReloadingThroughASymbolicLink() throws {
+        let dirName = directories.make("TestSymbolicLink")
+        let target = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftStashTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: target) }
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: URL.swiftStashCacheDirectory.appendingPathComponent(dirName),
+            withDestinationURL: target
+        )
+        #expect(DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer()).persist(CacheEntry(key: "key", value: "value")))
+
+        #expect(DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer()).load().map(\.value) == ["value"])
+        #expect(DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer()).load().map(\.value) == ["value"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: target.path) == ["key".cacheEntryFileName])
+    }
+
     @Test func longKeysPersistAndLoad() {
         let dirName = directories.make("TestLongKeys")
         let engine = createEngineWithDirectory(dirName)

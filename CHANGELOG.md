@@ -57,6 +57,7 @@ These are breaking changes. Each removed API has a replacement:
 
 ### Fixed
 
+- `DiskStorageEngine` deleted every entry when loading a directory whose path goes through a symbolic link, such as `/var` on Apple platforms. Directory listings resolve the link, so each entry file looked like a legacy copy of itself, and the engine rewrote it and then removed it. The engine now lists entry files by name.
 - A cache's total cost could overflow and stop the process when costs summed past `Int.max`. `totalCost` now saturates at `Int.max`. Negative costs read from storage count as zero.
 - `DiskStorageEngine` reported the errors it recovers from nowhere on Linux. It now writes them to standard error there, and on Apple platforms logs them with the `SwiftStash` subsystem and `DiskStorageEngine` category instead of the default log.
 - `NetworkTimeClock.now` read Kronos's state from each cache's queue while Kronos updated it on the main thread, a data race. The clock now reads Kronos only on the main thread and advances the synchronized date with a monotonic clock. `synchronize()` starts synchronization on the main queue.

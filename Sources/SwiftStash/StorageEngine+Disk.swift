@@ -365,11 +365,12 @@ public class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Serializ
         currentFiles.removeAll()
         var newest: [KeyType: ScannedFile] = [:]
         var unopenedFiles: Set<URL> = []
-        let fileURLs = (try? FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: nil
-        )) ?? []
-        for fileURL in fileURLs.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) where fileURL.pathExtension == "cache_entry" {
+        // Listing by name keeps file URLs comparable with `entryFileURL(for:)`. Listing URLs can
+        // resolve symbolic links in the directory's path, such as /var to /private/var, and the
+        // canonical file would then look like a legacy alias of itself and be deleted.
+        let fileNames = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        let fileURLs = fileNames.sorted().map { directory.appendingPathComponent($0) }
+        for fileURL in fileURLs where fileURL.pathExtension == "cache_entry" {
             do {
                 let scanned = try format.readHeader(of: fileURL)
                 guard let key = KeyType(stringValue: scanned.header.key) else {
