@@ -434,6 +434,19 @@ struct CacheTests {
         #expect(await cache.keys() == ["second"])
     }
 
+    @Test(arguments: [EvictionPolicy.fifo(threshold: .infinity), .lifo(threshold: .infinity), .lru(threshold: .infinity)])
+    func infiniteThresholdsNeverExpireEntries(policy: EvictionPolicy) async {
+        let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock, maxCount: 2)
+        await cache.add("one", for: "first")
+        await cache.add("lifetime", for: "limited", expiresAfter: 60)
+
+        clock.advance(by: 1_000_000_000)
+        await cache.evictExpired()
+
+        #expect(await cache.keys() == ["first"])
+        #expect(await cache["first"] == "one")
+    }
+
     @Test func entriesEvictedAsTheyAreAddedAreNotPersisted() async {
         let storage = CountingStorageEngine()
         let cache = Cache(policy: .lifo(threshold: 300), storageEngine: storage, clock: clock, maxCount: 1)

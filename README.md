@@ -123,7 +123,7 @@ Choose a policy when creating a cache:
 - `lifo(threshold:)` removes the newest entries first when reducing by count.
 - `lru(threshold:)` removes the least recently accessed entries first.
 
-The threshold is measured in seconds. An entry can also have its own lifetime; it then expires at the end of that lifetime or at the policy's threshold, whichever comes first:
+The threshold is measured in seconds; pass `.infinity` for entries that never expire by age, such as in a cache bounded only by `maxCount` or a cost limit. An entry can also have its own lifetime; it then expires at the end of that lifetime or at the policy's threshold, whichever comes first:
 
 ```swift
 await cache.add(token, for: "session", expiresAfter: 60)

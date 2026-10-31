@@ -1,6 +1,9 @@
 import Foundation
 
 /// The order used to evict entries from a ``Cache``, and the age at which entries expire.
+///
+/// Pass `.infinity` as the threshold for entries that never expire by age, such as in a cache
+/// limited only by its maximum count or cost. Entries added with their own lifetime still expire.
 public enum EvictionPolicy: Sendable, Equatable {
 
     /// Evicts entries in first-in, first-out order.
