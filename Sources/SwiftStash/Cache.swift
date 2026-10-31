@@ -112,6 +112,12 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// The fetches in progress for ``value(for:expiresAfter:orFetch:)``, by key
     private var fetches: [KeyType: Task<CacheType, any Error>] = [:]
 
+    #if canImport(Darwin)
+        /// Releases loaded values when the system reports memory pressure, once the cache knows
+        /// its storage engine can load them again
+        private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
+    #endif
+
     /// An entry's metadata, and its value once loaded from storage
     private struct Slot {
         var metadata: CacheEntryMetadata<KeyType>
@@ -170,6 +176,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         var loaded: [KeyType: Slot] = [:]
         if let metadata = storageEngine.loadMetadata() {
             loadsValuesLazily = true
+            observeMemoryPressure()
             for var entry in metadata {
                 var value: CacheType?
                 if let costLimit, entry.cost == nil {
@@ -197,6 +204,37 @@ public actor Cache<StorageEngineType: StorageEngine> {
         slots = loaded
         loadedTotalCost = recomputedTotalCost()
     }
+
+    /// Calls ``unloadValues()`` whenever the system reports memory pressure, on Apple platforms.
+    private func observeMemoryPressure() {
+        #if canImport(Darwin)
+            let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: executor.queue)
+            // The handler holds the cache as a non-generic existential, so it doesn't capture the
+            // storage engine's type, whose conformance could be isolated.
+            let cache: any ValueUnloading = self
+            source.setEventHandler { @Sendable [weak cache] in
+                guard let cache else {
+                    return
+                }
+                Task { await cache.unloadValues() }
+            }
+            source.resume()
+            memoryPressureSource = source
+        #endif
+    }
+
+    deinit {
+        #if canImport(Darwin)
+            memoryPressureSource?.cancel()
+        #endif
+    }
+
+    #if canImport(Darwin)
+        /// Whether the cache releases its loaded values when the system reports memory pressure
+        var observesMemoryPressure: Bool {
+            memoryPressureSource != nil
+        }
+    #endif
 
     /// Adds to the total cost once `slots` reflects the change, saturating at `Int.max`
     /// instead of overflowing.
@@ -266,9 +304,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// Releases the values held in memory that the storage engine can load again on demand.
     ///
     /// Entries stay in the cache, and their values are read from storage the next time they're
-    /// needed. Call this method to reduce memory use, for example when the system reports
-    /// memory pressure. It has no effect when the storage engine can't load values on demand,
-    /// as with ``MemoryStorageEngine``.
+    /// needed. Call this method to reduce memory use. On Apple platforms, the cache also calls it
+    /// whenever the system reports memory pressure. It has no effect when the storage engine can't
+    /// load values on demand, as with ``MemoryStorageEngine``.
     public func unloadValues() {
         loadIfNeeded()
         guard loadsValuesLazily else {
@@ -612,6 +650,13 @@ public actor Cache<StorageEngineType: StorageEngine> {
         return (lhs.date, lhs.name) < (rhs.date, rhs.name)
     }
 }
+
+/// A cache that can release its loaded values, without its generic parameters.
+protocol ValueUnloading: Actor {
+    func unloadValues()
+}
+
+extension Cache: ValueUnloading {}
 
 // MARK: - Extension for identifiable types
 /// Convenience APIs for cache values whose identifiers match the cache key type.
