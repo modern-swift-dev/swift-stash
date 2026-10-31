@@ -15,10 +15,11 @@ private let diskStorageWritingOptions: Data.WritingOptions = [.atomic]
 /// A file-system-backed implementation of ``StorageEngine``.
 ///
 /// The engine serializes each entry with `Serializer` and writes it as a separate
-/// file in a named directory below the app cache directory. Each file holds a small
-/// metadata header followed by the serialized value, unencoded. The engine creates the
-/// named directory when it is initialized. Apps store entries under their bundle
-/// identifier; processes without one, such as command-line tools, use their process name.
+/// file in a named directory below the app cache directory, or in a directory at a URL you
+/// choose. Each file holds a small metadata header followed by the serialized value,
+/// unencoded. The engine creates its directory when it is initialized. Below the app cache
+/// directory, apps store entries under their bundle identifier; processes without one, such
+/// as command-line tools, use their process name.
 ///
 /// Give each engine a directory of its own. Engines with the same key type, value type, serializer
 /// type, and encryption key can use one directory at the same time. Creating an engine for a
@@ -137,16 +138,49 @@ public class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Serializ
     ///     makes its name unguessable, or `nil`, the default, to store entries unencrypted. The engine
     ///     deletes entry files it can't decrypt, including files written with another encryption key
     ///     or without one. See [Encrypting entries on disk](https://modern-swift-dev.github.io/docs/swift-stash/documentation/encrypting-entries-on-disk/).
-    public init(
+    public convenience init(
         directory: String,
         serializer: Serializer,
         options: Data.WritingOptions,
         encryptionKey: SymmetricKey? = nil
     ) {
+        self.init(
+            directory: URL.swiftStashCacheDirectory.appendingPathComponent(directory),
+            keyType: KeyType.self,
+            serializer: serializer,
+            options: options,
+            encryptionKey: encryptionKey
+        )
+    }
+
+    /// Creates an engine that stores entries in a directory at any location.
+    ///
+    /// Use this initializer to keep entries outside the app cache directory, for example in
+    /// Application Support, where the system doesn't purge them, or in an app group container.
+    /// The directory is created if it doesn't already exist. The engine doesn't coordinate with
+    /// other processes, so don't let an app and its extensions use one directory at the same time.
+    ///
+    /// - Parameters:
+    ///   - directory: The file URL of the directory that holds the entry files.
+    ///   - keyType: The key type used by this engine.
+    ///   - serializer: The serializer used to convert stored values to and from data.
+    ///   - options: Options passed to file writes, including writes that migrate legacy filenames.
+    ///     The default is atomic replacement.
+    ///   - encryptionKey: An encryption key of at least 256 bits that encrypts each entry file and
+    ///     makes its name unguessable, or `nil`, the default, to store entries unencrypted. The engine
+    ///     deletes entry files it can't decrypt, including files written with another encryption key
+    ///     or without one. See [Encrypting entries on disk](https://modern-swift-dev.github.io/docs/swift-stash/documentation/encrypting-entries-on-disk/).
+    public init(
+        directory: URL,
+        keyType _: KeyType.Type,
+        serializer: Serializer,
+        options: Data.WritingOptions = [.atomic],
+        encryptionKey: SymmetricKey? = nil
+    ) {
         if let encryptionKey {
             precondition(encryptionKey.bitCount >= 256, "The encryption key must be at least 256 bits long")
         }
-        self.directory = URL.swiftStashCacheDirectory.appendingPathComponent(directory)
+        self.directory = directory
         try? FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
         writingOptions = options
         self.serializer = serializer

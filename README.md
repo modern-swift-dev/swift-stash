@@ -89,7 +89,17 @@ let storage = DiskStorageEngine(
 let cache = Cache(storageEngine: storage)
 ```
 
-The engine creates the named subdirectory when it is initialized. Disk writes report failure by returning `false` from the storage engine; cache mutation APIs do not throw when persistence fails.
+The engine creates the named subdirectory when it is initialized, and recreates it if it's removed. To store entries elsewhere, such as in Application Support, which the system doesn't purge, pass a directory URL instead:
+
+```swift
+let storage = DiskStorageEngine(
+    directory: URL.applicationSupportDirectory.appendingPathComponent("profiles"),
+    keyType: ProfileKey.self,
+    serializer: JsonDiskStorageSerializer<Profile>()
+)
+```
+
+Give each engine its own directory: creating an engine for a directory that a live engine with another key type, value type, serializer, or encryption key uses stops the process. Disk writes report failure by returning `false` from the storage engine; cache mutation APIs do not throw when persistence fails.
 
 Each entry file holds a small metadata header followed by the serialized value as is. Files written by earlier releases remain readable and are rewritten in the current format when loaded, but earlier releases can't read the current format.
 

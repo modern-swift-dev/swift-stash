@@ -6,6 +6,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Added
 
+- `DiskStorageEngine.init(directory:keyType:serializer:options:encryptionKey:)` with a directory `URL`, to store entries outside the app cache directory, such as in Application Support or an app group container.
 - `CacheClock`, a protocol for the cache's source of time, and a `clock` parameter on `Cache.init`.
 - `ManualClock`, an independent clock for testing expiration and eviction.
 - `Cache.contains(_:)`, which checks for an unexpired entry without recording an access.

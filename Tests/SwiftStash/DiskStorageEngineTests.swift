@@ -97,6 +97,32 @@ struct DiskStorageEngineTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: target.path) == ["key".cacheEntryFileName])
     }
 
+    @Test func engineStoresEntriesInADirectoryAtAnyURL() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SwiftStashTests-\(UUID().uuidString)")
+            .appendingPathComponent("nested")
+        defer { try? FileManager.default.removeItem(at: directory.deletingLastPathComponent()) }
+
+        let engine = DiskStorageEngine(directory: directory, keyType: String.self, serializer: TextDiskStorageSerializer())
+        #expect(engine.persist(CacheEntry(key: "key", value: "value")))
+
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(files == ["key".cacheEntryFileName])
+        let reopened = DiskStorageEngine(directory: directory, keyType: String.self, serializer: TextDiskStorageSerializer())
+        #expect(reopened.load().map(\.value) == ["value"])
+    }
+
+    @Test func engineAtAURLRecreatesItsRemovedDirectory() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftStashTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let engine = DiskStorageEngine(directory: directory, keyType: String.self, serializer: TextDiskStorageSerializer())
+
+        try FileManager.default.removeItem(at: directory)
+
+        #expect(engine.persist(CacheEntry(key: "key", value: "value")))
+        #expect(engine.load().map(\.value) == ["value"])
+    }
+
     @Test func longKeysPersistAndLoad() {
         let dirName = directories.make("TestLongKeys")
         let engine = createEngineWithDirectory(dirName)
