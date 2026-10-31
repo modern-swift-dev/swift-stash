@@ -9,7 +9,7 @@ import Foundation
 /// ```swift
 /// let serializer = JsonDiskStorageSerializer<MyCodableType>()
 /// ```
-public class JsonDiskStorageSerializer<SerializedType: Codable>: DiskStorageSerializer {
+public final class JsonDiskStorageSerializer<SerializedType: Codable>: DiskStorageSerializer {
 
     /// The JSON Encoder
     private let encoder: JSONEncoder
