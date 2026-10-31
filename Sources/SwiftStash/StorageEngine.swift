@@ -66,7 +66,8 @@ public protocol StorageEngine {
 
     /// Persists an entry's updated metadata, such as its last-access date, without rewriting its value.
     ///
-    /// With the LRU policy, a cache calls this method after each read. When it returns `false`,
+    /// With the LRU policy, a cache calls this method after a read, at most once per entry every
+    /// 1% of the policy's threshold, up to once a minute. When it returns `false`,
     /// the cache persists the whole entry with ``persist(_:)`` instead.
     ///
     /// - Parameter metadata: The updated metadata of a stored entry.

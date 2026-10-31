@@ -111,7 +111,7 @@ The threshold is measured in seconds. An entry can also have its own lifetime; i
 await cache.add(token, for: "session", expiresAfter: 60)
 ```
 
-Reads never return an expired entry: reading one removes it and returns `nil`. With `lru`, every read is also persisted so access times survive a reload; the other policies don't write on reads. Use `contains(_:)` to check for an entry, or `values()` to list them, without counting as an access. Call `evictExpired()` to remove all expired entries, or `evictUntil(maxCount:)` to remove expired entries and enforce a maximum count. To enforce a maximum count automatically, pass `maxCount` when creating the cache; the cache then calls `evictUntil(maxCount:)` after each addition.
+Reads never return an expired entry: reading one removes it and returns `nil`. With `lru`, reads are also persisted so access times survive a reload: an entry's access is written at most once every 1% of the threshold, and at most once a minute, so an entry reloaded from storage expires at most 1% of the threshold early. The other policies don't write on reads. Use `contains(_:)` to check for an entry, or `values()` to list them, without counting as an access. Call `evictExpired()` to remove all expired entries, or `evictUntil(maxCount:)` to remove expired entries and enforce a maximum count. To enforce a maximum count automatically, pass `maxCount` when creating the cache; the cache then calls `evictUntil(maxCount:)` after each addition.
 
 To bound the cache by size instead, pass a `CostLimit` with a maximum total cost and a function that computes each value's cost. After each addition, the cache removes expired entries and then evicts entries in policy order until the total is within the limit:
 

@@ -22,7 +22,8 @@ public enum EvictionPolicy: Sendable, Equatable {
 /// An actor-isolated cache backed by a storage engine.
 ///
 /// The cache loads entries from its storage engine during initialization and persists additions
-/// and removals through that engine. With the LRU policy, it also persists the access date of each read.
+/// and removals through that engine. With the LRU policy, it also persists the access dates of reads,
+/// at most once per entry every 1% of the policy's threshold, up to once a minute.
 /// When the engine supports it, values are read from storage the first time they're needed and then
 /// kept in memory until ``unloadValues()`` releases them. Use an ``EvictionPolicy`` to choose the
 /// order used when reducing the cache to a maximum number of entries.
@@ -109,6 +110,15 @@ public actor Cache<StorageEngineType: StorageEngine> {
     private struct Slot {
         var metadata: CacheEntryMetadata<KeyType>
         var value: CacheType?
+
+        /// The last-access date most recently persisted or loaded
+        var persistedAccess: Date
+
+        init(metadata: CacheEntryMetadata<KeyType>, value: CacheType?) {
+            self.metadata = metadata
+            self.value = value
+            persistedAccess = metadata.lastAccess
+        }
     }
 
     /// Creates a cache that loads the entries provided by its storage engine.
@@ -266,6 +276,8 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// Records an access to an unexpired entry, or removes the entry if it has expired.
     ///
     /// Only the LRU policy depends on access dates, so other policies don't persist accesses.
+    /// The LRU policy persists an access only once the persisted access date is older than
+    /// ``accessPersistenceInterval(for:)``, so frequent reads of an entry don't each write to storage.
     private func access(_ key: KeyType, at now: Date) -> CacheEntry<KeyType, CacheType>? {
         guard let slot = slots[key] else {
             return nil
@@ -280,10 +292,21 @@ public actor Cache<StorageEngineType: StorageEngine> {
         metadata.updateLastAccess(at: now)
         slots[key]?.metadata = metadata
         let entry = CacheEntry(metadata: metadata, value: value)
-        if case .lru = policy, !storageEngine.persistMetadata(metadata) {
-            storageEngine.persist(entry)
+        if case let .lru(threshold) = policy, let persistedAccess = slots[key]?.persistedAccess,
+           now.timeIntervalSince(persistedAccess) >= Self.accessPersistenceInterval(for: threshold) {
+            if !storageEngine.persistMetadata(metadata) {
+                storageEngine.persist(entry)
+            }
+            slots[key]?.persistedAccess = now
         }
         return entry
+    }
+
+    /// The time an LRU cache lets pass before persisting another access to an entry: 1% of the
+    /// threshold, so an entry reloaded from storage expires at most that much early, and at
+    /// most a minute, so reloaded entries keep their LRU order to within a minute.
+    static func accessPersistenceInterval(for threshold: TimeInterval) -> TimeInterval {
+        min(threshold / 100, 60)
     }
 
     /// Returns an entry's value, loading it from storage if needed.
@@ -430,7 +453,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// Accesses the value associated with a key.
     ///
     /// Reading an existing value updates its last-access date. With the LRU policy, the updated
-    /// metadata is also persisted, so the access survives a reload.
+    /// metadata is also persisted, so the access survives a reload, unless the entry's access
+    /// was persisted less than 1% of the threshold ago, or less than a minute ago with
+    /// thresholds over 100 minutes.
     /// Reading an expired value removes its entry and returns `nil`.
     /// To add or remove values, use ``add(_:for:expiresAfter:)`` and ``remove(_:)``.
     ///

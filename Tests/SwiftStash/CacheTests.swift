@@ -399,7 +399,9 @@ struct CacheTests {
         await cache.add("two", for: "second")
         #expect(storage.persistCount == 2)
 
+        clock.advance(by: 1)
         _ = await cache["first"]
+        clock.advance(by: 1)
         _ = await cache.entry(for: "first")
         _ = await cache.values()
 
@@ -432,6 +434,30 @@ struct CacheTests {
         #expect(await cache.keys() == ["second"])
     }
 
+    @Test func lruPersistsAnEntrysAccessOncePerInterval() async {
+        let storage = CountingStorageEngine()
+        let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
+        await cache.add("value", for: "key")
+        #expect(storage.persistCount == 1)
+
+        for _ in 0 ..< 10 {
+            clock.advance(by: 1)
+            _ = await cache["key"]
+        }
+        // Reads 3, 6, and 9 seconds after the last persisted access are persisted.
+        #expect(storage.persistCount == 4)
+        #expect(await cache.entry(for: "key")?.accessCount == 11)
+    }
+
+    @Test func accessPersistenceIntervalIsAHundredthOfTheThresholdUpToAMinute() {
+        typealias TestCache = Cache<MemoryStorageEngine<String, String>>
+        #expect(TestCache.accessPersistenceInterval(for: 10) == 0.1)
+        #expect(TestCache.accessPersistenceInterval(for: 300) == 3)
+        #expect(TestCache.accessPersistenceInterval(for: 86400) == 60)
+        #expect(TestCache.accessPersistenceInterval(for: .infinity) == 60)
+        #expect(TestCache.accessPersistenceInterval(for: 0) == 0)
+    }
+
     @Test func lruAccessCountSurvivesReload() async {
         let directory = directories.make("TestAccessCountReload")
         let cache = Cache(
@@ -440,7 +466,9 @@ struct CacheTests {
             clock: clock
         )
         await cache.add("value", for: "key")
+        clock.advance(by: 3)
         _ = await cache["key"]
+        clock.advance(by: 3)
         _ = await cache["key"]
 
         let reloaded = Cache(
