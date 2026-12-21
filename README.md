@@ -145,7 +145,9 @@ let images = Cache(
     storageEngine: MemoryStorageEngine<URL, Data>(),
     costLimit: CostLimit(maxCost: 50_000_000) { $0.count }
 )
-``` SwiftStash does not start a background timer, so `count` and `keys()` include expired entries until they're read or evicted.
+```
+
+SwiftStash does not start a background timer, so `count` and `keys()` include expired entries until they're read or evicted.
 
 ## Time
 
