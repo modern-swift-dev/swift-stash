@@ -12,6 +12,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 - `DiskStorageEngine` deleted entry files after temporary read errors, such as when the process had too many files open. It now deletes only files whose contents are damaged or can't be decrypted, decoded, or deserialized.
 - Adding a value that costs more than a cache's cost limit by itself evicted every other entry with the FIFO and LRU policies. Only the oversized value is now evicted.
 - Each addition to a cache at its maximum count or cost sorted every entry, even to evict only one. Evicting one entry now takes a single pass, about nine times faster in a cache of 10,000 entries.
+- Entries added with `expiresAfter: .infinity` were never persisted to disk. An infinite lifetime now means the entry has no expiration date of its own.
 
 ## [2.0.0] - 2026-10-31
 

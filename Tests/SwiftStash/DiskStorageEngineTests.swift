@@ -326,6 +326,16 @@ struct DiskStorageEngineTests {
         #expect(engine.loadValue(for: "key") == "value")
     }
 
+    @Test func entriesWithAnInfiniteLifetimeArePersisted() async {
+        let name = directories.make("TestInfiniteLifetime")
+        let cache = Cache(policy: .fifo(threshold: .infinity), storageEngine: createEngineWithDirectory(name))
+
+        #expect(await cache.add("one", for: "a", expiresAfter: .infinity).expiration == nil)
+        await cache.add([("b", "two")], expiresAfter: .infinity)
+
+        #expect(createEngineWithDirectory(name).load().map(\.key).sorted() == ["a", "b"])
+    }
+
     @Test func loadEmptyDirectory() {
         let dirName = directories.make("TestLoadEmpty")
         let engine = createEngineWithDirectory(dirName)

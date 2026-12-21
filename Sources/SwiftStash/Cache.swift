@@ -411,11 +411,11 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// - Parameters:
     ///   - values: Key-value pairs to add. An existing entry with the same key is replaced.
     ///   - lifetime: The number of seconds after which the entries expire, even if the eviction
-    ///     policy's threshold hasn't been reached. Pass `nil`, the default, to rely on the policy alone.
+    ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
     public func add(_ values: [(KeyType, CacheType)], expiresAfter lifetime: TimeInterval? = nil) {
         loadIfNeeded()
         let creation = clock.now
-        let expiration = lifetime.map { creation.addingTimeInterval($0) }
+        let expiration = Self.expiration(after: lifetime, from: creation)
         var added: [KeyType: CacheEntry<KeyType, CacheType>] = [:]
         for value in values {
             let entry = CacheEntry(
@@ -443,7 +443,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///   - value: The value to cache.
     ///   - key: The key used to retrieve the value.
     ///   - lifetime: The number of seconds after which the entry expires, even if the eviction
-    ///     policy's threshold hasn't been reached. Pass `nil`, the default, to rely on the policy alone.
+    ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
     /// - Returns: The cache entry created for the value. With a maximum count and the LIFO policy,
     ///   the new entry may be evicted immediately, since LIFO removes the newest entries first.
     @discardableResult public func add(
@@ -458,7 +458,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
             value: value,
             creation: now,
             lastAccess: now,
-            expiration: lifetime.map { now.addingTimeInterval($0) },
+            expiration: Self.expiration(after: lifetime, from: now),
             cost: costLimit?.cost(of: value)
         )
         store(entry)
@@ -490,7 +490,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// - Parameters:
     ///   - key: The key identifying the value.
     ///   - lifetime: The number of seconds after which a fetched value expires, even if the eviction
-    ///     policy's threshold hasn't been reached. Pass `nil`, the default, to rely on the policy alone.
+    ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
     ///   - fetch: Produces the value when the cache doesn't hold it.
     /// - Returns: The cached or fetched value.
     /// - Throws: The error thrown by `fetch`.
@@ -518,6 +518,15 @@ public actor Cache<StorageEngineType: StorageEngine> {
             add(value, for: key, expiresAfter: lifetime)
         }
         return value
+    }
+
+    /// The date when a lifetime ends, or `nil` for one that never does, since storage engines may
+    /// not be able to persist an infinite date.
+    private static func expiration(after lifetime: TimeInterval?, from date: Date) -> Date? {
+        guard let lifetime, lifetime != .infinity else {
+            return nil
+        }
+        return date.addingTimeInterval(lifetime)
     }
 
     /// Inserts or replaces an entry, keeping the total cost up to date.
@@ -712,7 +721,7 @@ public extension Cache where CacheType: Identifiable, CacheType.ID == KeyType {
     /// - Parameters:
     ///   - value: The value to cache.
     ///   - lifetime: The number of seconds after which the entry expires, even if the eviction
-    ///     policy's threshold hasn't been reached. Pass `nil`, the default, to rely on the policy alone.
+    ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
     /// - Returns: The cache entry created for the value.
     @discardableResult func add(_ value: CacheType, expiresAfter lifetime: TimeInterval? = nil) -> CacheEntry<KeyType, CacheType> {
         add(value, for: value.id, expiresAfter: lifetime)
