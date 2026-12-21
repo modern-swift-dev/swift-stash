@@ -473,8 +473,11 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// Reading a cached value records an access, like the subscript. While a fetch for a key is in
     /// progress, other calls for that key wait for it instead of starting another, and receive its
     /// value or error. A fetch that throws adds nothing. Cancelling a caller doesn't cancel the
-    /// fetch, which other callers may be waiting for. A value fetched while its key is removed is
-    /// still added when the fetch completes.
+    /// fetch, which other callers may be waiting for.
+    ///
+    /// Adding or removing the key, or clearing the cache, while a fetch is in progress takes
+    /// precedence over the fetch: its callers still receive the fetched value, but the cache
+    /// doesn't add it, and later calls don't wait for it.
     ///
     /// Example:
     /// ```swift
@@ -503,14 +506,22 @@ public actor Cache<StorageEngineType: StorageEngine> {
         }
         let fetching = Task { try await fetch() }
         fetches[key] = fetching
-        defer { fetches[key] = nil }
+        defer {
+            if fetches[key] == fetching {
+                fetches[key] = nil
+            }
+        }
         let value = try await fetching.value
-        add(value, for: key, expiresAfter: lifetime)
+        // Adding or removing the key during the fetch forgets the fetch, whose value is then outdated.
+        if fetches[key] == fetching {
+            add(value, for: key, expiresAfter: lifetime)
+        }
         return value
     }
 
     /// Inserts or replaces an entry, keeping the total cost up to date.
     private func store(_ entry: CacheEntry<KeyType, CacheType>) {
+        fetches[entry.key] = nil
         let delta = (entry.cost ?? 0) - (slots[entry.key]?.metadata.cost ?? 0)
         slots[entry.key] = Slot(metadata: entry.metadata, value: entry.value, isPersisted: false)
         adjustTotalCost(by: delta)
@@ -548,6 +559,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// - Parameter key: The key of the entry to remove.
     public func remove(_ key: KeyType) {
         loadIfNeeded()
+        fetches[key] = nil
         guard let slot = slots.removeValue(forKey: key) else {
             storageEngine.delete(forKey: key)
             return
@@ -579,6 +591,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// Removes all entries from the cache and clears its storage engine.
     public func clear() {
         loadIfNeeded()
+        fetches.removeAll()
         slots.removeAll()
         loadedTotalCost = 0
         storageEngine.clear()

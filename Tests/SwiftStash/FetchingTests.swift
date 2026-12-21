@@ -80,6 +80,67 @@ struct FetchingTests {
         #expect(await gate.fetchCount == 1)
     }
 
+    /// Starts a fetch for "key" and waits until it's in progress.
+    private func startFetch(
+        of value: String,
+        in cache: Cache<MemoryStorageEngine<String, String>>,
+        gate: FetchGate
+    ) async -> Task<String, any Error> {
+        let task = Task { try await cache.value(for: "key") { await gate.fetch(value) } }
+        // Give up after five seconds, so a fetch that never starts fails the test instead of hanging it.
+        for _ in 0 ..< 500 where await gate.fetchCount == 0 {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await gate.fetchCount == 1)
+        return task
+    }
+
+    @Test func aValueAddedDuringAFetchIsKept() async throws {
+        let cache = makeCache()
+        let gate = FetchGate()
+        let fetching = await startFetch(of: "fetched", in: cache, gate: gate)
+
+        await cache.add("added", for: "key")
+        await gate.open()
+
+        #expect(try await fetching.value == "fetched")
+        #expect(await cache["key"] == "added")
+    }
+
+    @Test(arguments: [false, true]) func aValueFetchedWhileItsKeyIsRemovedIsNotAdded(clearing: Bool) async throws {
+        let cache = makeCache()
+        let gate = FetchGate()
+        let fetching = await startFetch(of: "fetched", in: cache, gate: gate)
+
+        if clearing {
+            await cache.clear()
+        } else {
+            await cache.remove("key")
+        }
+        await gate.open()
+
+        #expect(try await fetching.value == "fetched")
+        #expect(await cache["key"] == nil)
+    }
+
+    @Test func aFetchStartedAfterARemovalReplacesTheEarlierFetch() async throws {
+        let cache = makeCache()
+        let earlierGate = FetchGate()
+        let laterGate = FetchGate()
+        let earlier = await startFetch(of: "earlier", in: cache, gate: earlierGate)
+        await cache.remove("key")
+        let later = await startFetch(of: "later", in: cache, gate: laterGate)
+
+        // The earlier fetch completes first and must not end the later one.
+        await earlierGate.open()
+        #expect(try await earlier.value == "earlier")
+        #expect(await cache["key"] == nil)
+        await laterGate.open()
+
+        #expect(try await later.value == "later")
+        #expect(await cache["key"] == "later")
+    }
+
     @Test func failedFetchesAddNothingAndAreRetried() async throws {
         let cache = makeCache()
 
