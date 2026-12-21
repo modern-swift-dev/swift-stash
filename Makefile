@@ -21,6 +21,7 @@ setup:
 
 lint: lint-workflows
 
+	mint run --no-install nicklockwood/SwiftFormat $(SWIFT_FILES) --lint --config .swiftformat --quiet
 	mint run --no-install realm/SwiftLint lint --config .swiftlint.yml --quiet --force-exclude $(SWIFT_FILES)
 
 format:

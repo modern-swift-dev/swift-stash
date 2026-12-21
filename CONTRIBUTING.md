@@ -14,7 +14,7 @@ The `Makefile` provides the common development commands:
 
 ```sh
 make test          # Run the Swift package tests
-make lint          # Check the Swift sources with SwiftLint
+make lint          # Check the Swift sources with SwiftFormat and SwiftLint
 make format        # Apply SwiftFormat and SwiftLint fixes
 make documentation # Build the API documentation
 make test-all      # Test all supported Apple platforms and Linux
