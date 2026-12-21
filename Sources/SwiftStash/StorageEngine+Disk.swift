@@ -493,12 +493,23 @@ private func isDamaged(_ error: any Error) -> Bool {
     private let logger = Logger(subsystem: "SwiftStash", category: "DiskStorageEngine")
 #endif
 
+/// Identifies an error without its details, which can contain cache keys or parts of values, such
+/// as the coding path of a `DecodingError`.
+func redactedDescription(of error: any Error) -> String {
+    if let error = error as? CocoaError {
+        return "CocoaError \(error.code.rawValue)"
+    }
+    return String(describing: type(of: error))
+}
+
 /// Reports an error the engine recovered from, to the unified log on Apple platforms and to
 /// standard error elsewhere.
+///
+/// Only the unified log receives the error's details, marked private so they're hidden by default.
 private func log(_ error: any Error) {
     #if canImport(os)
-        logger.error("\(String(describing: error), privacy: .public)")
+        logger.error("\(redactedDescription(of: error), privacy: .public): \(String(describing: error), privacy: .private)")
     #else
-        FileHandle.standardError.write(Data("SwiftStash: \(error)\n".utf8))
+        FileHandle.standardError.write(Data("SwiftStash: \(redactedDescription(of: error))\n".utf8))
     #endif
 }

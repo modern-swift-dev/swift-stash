@@ -336,6 +336,16 @@ struct DiskStorageEngineTests {
         #expect(createEngineWithDirectory(name).load().map(\.key).sorted() == ["a", "b"])
     }
 
+    @Test func loggedErrorsDoNotRevealStoredData() {
+        do {
+            _ = try JSONDecoder().decode([String: Int].self, from: Data(#"{"account-1234":"secret"}"#.utf8))
+            Issue.record("Decoding should fail")
+        } catch {
+            #expect(redactedDescription(of: error) == "DecodingError")
+        }
+        #expect(redactedDescription(of: CocoaError(.fileReadNoPermission)) == "CocoaError 257")
+    }
+
     @Test func loadEmptyDirectory() {
         let dirName = directories.make("TestLoadEmpty")
         let engine = createEngineWithDirectory(dirName)

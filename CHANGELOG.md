@@ -13,6 +13,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 - Adding a value that costs more than a cache's cost limit by itself evicted every other entry with the FIFO and LRU policies. Only the oversized value is now evicted.
 - Each addition to a cache at its maximum count or cost sorted every entry, even to evict only one. Evicting one entry now takes a single pass, about nine times faster in a cache of 10,000 entries.
 - Entries added with `expiresAfter: .infinity` were never persisted to disk. An infinite lifetime now means the entry has no expiration date of its own.
+- `DiskStorageEngine` wrote full error descriptions to its log, which could reveal parts of stored data, such as the dictionary keys in a decoding error. The log now shows an error's type and code, and on Apple platforms marks its details private.
 
 ## [2.0.0] - 2026-10-31
 
