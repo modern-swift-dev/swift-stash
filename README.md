@@ -142,7 +142,7 @@ To bound the cache by size instead, pass a `CostLimit` with a maximum total cost
 ```swift
 let images = Cache(
     policy: .lru(threshold: 24 * 60 * 60),
-    storageEngine: MemoryStorageEngine<URL, Data>(),
+    storageEngine: MemoryStorageEngine<String, Data>(),
     costLimit: CostLimit(maxCost: 50_000_000) { $0.count }
 )
 ```
