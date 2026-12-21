@@ -25,6 +25,9 @@ public protocol StorageEngine {
 
     /// Persists an entry to storage.
     ///
+    /// When adding an entry fails, the cache keeps its value in memory and calls
+    /// ``delete(forKey:)``, so storage doesn't keep an older value for the key.
+    ///
     /// - Parameter entry: The entry to persist.
     /// - Returns: `true` when the implementation reports that persistence succeeded;
     ///   otherwise, `false`.
@@ -57,7 +60,8 @@ public protocol StorageEngine {
     /// Removes the entry for a key from storage.
     ///
     /// A cache calls this method instead of ``delete(_:)`` to remove an entry whose value
-    /// it hasn't loaded, which happens only when ``loadMetadata()`` returns a non-`nil` value.
+    /// it hasn't loaded, which happens only when ``loadMetadata()`` returns a non-`nil` value,
+    /// and when ``persist(_:)`` fails for an added entry.
     /// There's no default implementation, so an engine that loads values on demand can't
     /// leave removed entries in storage by omitting it.
     ///

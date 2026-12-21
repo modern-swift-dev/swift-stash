@@ -113,7 +113,7 @@ let storage = DiskStorageEngine(
 )
 ```
 
-Give each engine its own directory: creating an engine for a directory that a live engine with another key type, value type, serializer, or encryption key uses stops the process. Disk writes report failure by returning `false` from the storage engine; cache mutation APIs do not throw when persistence fails.
+Give each engine its own directory: creating an engine for a directory that a live engine with another key type, value type, serializer, or encryption key uses stops the process. Disk writes report failure by returning `false` from the storage engine; cache mutation APIs do not throw when persistence fails. The cache then keeps the value in memory only, and deletes the value it replaces from storage.
 
 Each entry file holds a small metadata header followed by the serialized value as is. Files written by earlier releases remain readable and are rewritten in the current format when loaded, but earlier releases can't read the current format.
 

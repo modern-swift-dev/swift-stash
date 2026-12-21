@@ -126,9 +126,14 @@ public actor Cache<StorageEngineType: StorageEngine> {
         /// The last-access date most recently persisted or loaded
         var persistedAccess: Date
 
-        init(metadata: CacheEntryMetadata<KeyType>, value: CacheType?) {
+        /// Whether the storage engine holds the value. A value it failed to persist exists only
+        /// in memory, so it must not be unloaded.
+        var isPersisted: Bool
+
+        init(metadata: CacheEntryMetadata<KeyType>, value: CacheType?, isPersisted: Bool) {
             self.metadata = metadata
             self.value = value
+            self.isPersisted = isPersisted
             persistedAccess = metadata.lastAccess
         }
     }
@@ -191,14 +196,14 @@ public actor Cache<StorageEngineType: StorageEngine> {
                 } else if let cost = entry.cost, cost < 0 {
                     entry.cost = 0
                 }
-                loaded[entry.key] = Slot(metadata: entry, value: value)
+                loaded[entry.key] = Slot(metadata: entry, value: value, isPersisted: true)
             }
         } else {
             loadsValuesLazily = false
             for entry in storageEngine.load() {
                 var metadata = entry.metadata
                 metadata.cost = costLimit?.cost(of: entry.value)
-                loaded[entry.key] = Slot(metadata: metadata, value: entry.value)
+                loaded[entry.key] = Slot(metadata: metadata, value: entry.value, isPersisted: true)
             }
         }
         slots = loaded
@@ -305,14 +310,15 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///
     /// Entries stay in the cache, and their values are read from storage the next time they're
     /// needed. Call this method to reduce memory use. On Apple platforms, the cache also calls it
-    /// whenever the system reports memory pressure. It has no effect when the storage engine can't
-    /// load values on demand, as with ``MemoryStorageEngine``.
+    /// whenever the system reports memory pressure. Values the storage engine failed to persist
+    /// stay in memory. The method has no effect when the storage engine can't load values on
+    /// demand, as with ``MemoryStorageEngine``.
     public func unloadValues() {
         loadIfNeeded()
         guard loadsValuesLazily else {
             return
         }
-        for key in slots.keys {
+        for (key, slot) in slots where slot.isPersisted {
             slots[key]?.value = nil
         }
     }
@@ -338,8 +344,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
         let entry = CacheEntry(metadata: metadata, value: value)
         if case let .lru(threshold) = policy, let persistedAccess = slots[key]?.persistedAccess,
            now.timeIntervalSince(persistedAccess) >= Self.accessPersistenceInterval(for: threshold) {
-            if !storageEngine.persistMetadata(metadata) {
-                storageEngine.persist(entry)
+            // Storage may still hold an older value of an unpersisted entry, so persist it whole.
+            if !slot.isPersisted || !storageEngine.persistMetadata(metadata), storageEngine.persist(entry) {
+                slots[key]?.isPersisted = true
             }
             slots[key]?.persistedAccess = now
         }
@@ -423,7 +430,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         }
         enforceLimits()
         for entry in added.values where slots[entry.key] != nil {
-            storageEngine.persist(entry)
+            persistAddition(entry)
         }
     }
 
@@ -456,7 +463,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         store(entry)
         enforceLimits()
         if slots[key] != nil {
-            storageEngine.persist(entry)
+            persistAddition(entry)
         }
         return entry
     }
@@ -505,8 +512,18 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// Inserts or replaces an entry, keeping the total cost up to date.
     private func store(_ entry: CacheEntry<KeyType, CacheType>) {
         let delta = (entry.cost ?? 0) - (slots[entry.key]?.metadata.cost ?? 0)
-        slots[entry.key] = Slot(metadata: entry.metadata, value: entry.value)
+        slots[entry.key] = Slot(metadata: entry.metadata, value: entry.value, isPersisted: false)
         adjustTotalCost(by: delta)
+    }
+
+    /// Persists an added entry. When that fails, the entry stays in memory only, and any older
+    /// entry stored for its key is deleted so it can't be loaded in place of the newer value.
+    private func persistAddition(_ entry: CacheEntry<KeyType, CacheType>) {
+        if storageEngine.persist(entry) {
+            slots[entry.key]?.isPersisted = true
+        } else {
+            storageEngine.delete(forKey: entry.key)
+        }
     }
 
     /// Evicts entries when the cache exceeds its maximum count or cost.

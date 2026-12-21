@@ -4,6 +4,10 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ## [Unreleased]
 
+### Fixed
+
+- When storage failed to persist a value, such as on a full disk, unloading values under memory pressure or reloading the cache returned the value it had replaced, or lost the entry. The cache now keeps values that weren't persisted in memory, and deletes the stored value they replace.
+
 ## [2.0.0] - 2026-10-31
 
 ### Added
