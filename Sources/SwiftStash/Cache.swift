@@ -660,6 +660,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
             return
         }
         remove(first.key)
+        guard shouldEvict() else {
+            return
+        }
         for ranked in slots.values.map(rankedKey).sorted(by: evictsFirst) {
             guard shouldEvict() else {
                 return

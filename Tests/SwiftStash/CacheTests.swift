@@ -375,6 +375,59 @@ struct CacheTests {
     }
 
     /// A storage engine that counts persisted entries.
+    /// Counts how often keys' string values are read, which happens once per entry the cache ranks.
+    private final class RankingCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var reads = 0
+
+        var total: Int {
+            lock.withLock { reads }
+        }
+
+        func increment() {
+            lock.withLock { reads += 1 }
+        }
+    }
+
+    private struct CountedKey: CacheKey {
+        let id: Int
+        let counter: RankingCounter
+
+        init(id: Int, counter: RankingCounter) {
+            self.id = id
+            self.counter = counter
+        }
+
+        init?(stringValue _: String) {
+            nil
+        }
+
+        var stringValue: String {
+            counter.increment()
+            return String(id)
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.id == rhs.id
+        }
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(id)
+        }
+    }
+
+    @Test func evictingOneEntryRanksEachEntryOnce() async {
+        let counter = RankingCounter()
+        let cache = Cache(storageEngine: MemoryStorageEngine<CountedKey, Int>(), clock: clock, maxCount: 100)
+        await cache.add((0 ..< 100).map { (CountedKey(id: $0, counter: counter), $0) })
+        #expect(counter.total == 0)
+
+        await cache.add(100, for: CountedKey(id: 100, counter: counter))
+
+        #expect(await cache.count == 100)
+        #expect(counter.total == 101)
+    }
+
     private final class CountingStorageEngine: StorageEngine, @unchecked Sendable {
         private(set) var persistCount = 0
 
