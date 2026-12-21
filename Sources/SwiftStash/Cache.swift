@@ -542,10 +542,14 @@ public actor Cache<StorageEngineType: StorageEngine> {
 
     /// Removes the entry for a key from the cache and its storage engine.
     ///
-    /// - Parameter key: The key of the entry to remove. A missing key has no effect.
+    /// The storage engine removes its entry even when the cache doesn't hold one, such as after
+    /// a read forgot an entry whose file couldn't be opened while the device was locked.
+    ///
+    /// - Parameter key: The key of the entry to remove.
     public func remove(_ key: KeyType) {
         loadIfNeeded()
         guard let slot = slots.removeValue(forKey: key) else {
+            storageEngine.delete(forKey: key)
             return
         }
         adjustTotalCost(by: -(slot.metadata.cost ?? 0))

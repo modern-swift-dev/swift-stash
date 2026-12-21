@@ -92,6 +92,22 @@ struct UnopenableEntryFileTests {
         #expect(await Cache(storageEngine: engine(name), clock: clock)["a"] == "one")
     }
 
+    @Test(arguments: [false, true]) func removingAKeyDeletesAnEntryFileTheCacheCouldNotOpen(lockedBeforeLoading: Bool) async throws {
+        let name = directories.make("TestUnopenableCacheRemoval")
+        let file = try persist(key: "a", value: "one", in: name)
+        let cache = Cache(storageEngine: engine(name), clock: clock)
+        if !lockedBeforeLoading {
+            #expect(await cache.count == 1)
+        }
+        try setLocked(true, file: file)
+        #expect(await cache["a"] == nil)
+        try setLocked(false, file: file)
+
+        await cache.remove("a")
+
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test func olderLegacyFilesDoNotReplaceAnEntryFileThatCannotBeOpened() throws {
         let name = directories.make("TestUnopenableMigration")
         let date = Date(timeIntervalSince1970: 1000)

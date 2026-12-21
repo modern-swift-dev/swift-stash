@@ -61,7 +61,7 @@ public protocol StorageEngine {
     ///
     /// A cache calls this method instead of ``delete(_:)`` to remove an entry whose value
     /// it hasn't loaded, which happens only when ``loadMetadata()`` returns a non-`nil` value,
-    /// and when ``persist(_:)`` fails for an added entry.
+    /// when ``persist(_:)`` fails for an added entry, and when removing a key it holds no entry for.
     /// There's no default implementation, so an engine that loads values on demand can't
     /// leave removed entries in storage by omitting it.
     ///
