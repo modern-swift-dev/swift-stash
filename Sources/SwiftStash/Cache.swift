@@ -24,7 +24,7 @@ public enum EvictionPolicy: Sendable, Equatable {
 
 /// An actor-isolated cache backed by a storage engine.
 ///
-/// The cache loads entries from its storage engine during initialization and persists additions
+/// The cache loads entries from its storage engine when it's first used, and persists additions
 /// and removals through that engine. With the LRU policy, it also persists the access dates of reads,
 /// at most once per entry every 1% of the policy's threshold, up to once a minute.
 /// When the engine supports it, values are read from storage the first time they're needed and then

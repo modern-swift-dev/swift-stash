@@ -39,7 +39,7 @@ public protocol StorageEngine {
     /// Loads the metadata of the stored entries without their values.
     ///
     /// Implement this method and ``loadValue(for:)`` to let a cache
-    /// load values on demand instead of reading every value when it's created.
+    /// load values on demand instead of reading every value when it's first used.
     ///
     /// - Returns: The metadata of the stored entries, or `nil` when the engine loads
     ///   values only through ``load()``. The default implementation returns `nil`.

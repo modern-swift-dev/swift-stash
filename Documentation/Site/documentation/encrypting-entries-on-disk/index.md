@@ -61,7 +61,7 @@ Swift
 
 Every sealed region is authenticated and bound to its entry file. The engine never returns a value from a modified entry file, or from regions moved between entry files. It deletes those files instead.
 
-Reads stay fast. Creating a cache decrypts only entry headers, and values are decrypted on first use. With the LRU policy, a read re-seals only the entry header, and never encrypts or serializes the value again.
+Reads stay fast. The first use of a cache decrypts only entry headers, and values are decrypted on first use. With the LRU policy, a read re-seals only the entry header, and never encrypts or serializes the value again.
 
 ## Threat model
 
