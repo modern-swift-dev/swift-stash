@@ -2,6 +2,7 @@
 ///
 /// The cache computes each value's cost when the value is added and keeps the sum of
 /// all costs at or below ``maxCost``, evicting entries in the order of its eviction policy.
+/// It doesn't keep a value that costs more than ``maxCost`` by itself.
 ///
 /// Example:
 /// ```swift

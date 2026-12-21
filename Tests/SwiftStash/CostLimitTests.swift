@@ -70,6 +70,34 @@ struct CostLimitTests {
         #expect(await cache.totalCost <= 10)
     }
 
+    @Test(arguments: [EvictionPolicy.fifo(threshold: 300), .lifo(threshold: 300), .lru(threshold: 300)])
+    func aValueOverTheLimitDoesNotEvictOtherEntries(policy: EvictionPolicy) async {
+        let cache = Cache(
+            policy: policy,
+            storageEngine: MemoryStorageEngine<String, String>(),
+            clock: clock,
+            maxCount: 2,
+            costLimit: lengthLimit
+        )
+        await cache.add([("a", "aaaa"), ("b", "bbbb")])
+        clock.advance(by: 1)
+
+        await cache.add(String(repeating: "x", count: 11), for: "huge")
+
+        #expect(await cache.keys().sorted() == ["a", "b"])
+        #expect(await cache.totalCost == 8)
+    }
+
+    @Test func aReplacementOverTheLimitRemovesTheValueItReplaces() async {
+        let cache = makeCache()
+        await cache.add([("a", "aaaa"), ("b", "bbbb")])
+
+        await cache.add(String(repeating: "x", count: 11), for: "a")
+
+        #expect(await cache.keys() == ["b"])
+        #expect(await cache.totalCost == 4)
+    }
+
     @Test func replacingRemovingAndClearingUpdateTheTotal() async {
         let cache = makeCache()
         await cache.add("aaaa", for: "a")

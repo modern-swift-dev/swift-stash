@@ -10,6 +10,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 - `Cache.remove(_:)` did nothing for a key whose entry file the cache couldn't open earlier, such as while the device was locked, so the entry returned when the cache was next created. It now always deletes the key's stored entry.
 - A value fetched by `Cache.value(for:expiresAfter:orFetch:)` replaced a newer value added during the fetch, and was added even when its key was removed or the cache was cleared during the fetch. Such a value is now returned to its callers without being added.
 - `DiskStorageEngine` deleted entry files after temporary read errors, such as when the process had too many files open. It now deletes only files whose contents are damaged or can't be decrypted, decoded, or deserialized.
+- Adding a value that costs more than a cache's cost limit by itself evicted every other entry with the FIFO and LRU policies. Only the oversized value is now evicted.
 
 ## [2.0.0] - 2026-10-31
 

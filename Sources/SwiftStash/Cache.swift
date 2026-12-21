@@ -154,7 +154,8 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///     to keep any number of entries. Entries loaded from storage aren't evicted until the next addition.
     ///   - costLimit: The maximum total cost of the entries, and how to compute each value's cost.
     ///     After each addition, the cache removes expired entries and then evicts entries in policy
-    ///     order until the total cost is within the limit. Pass `nil`, the default, for no limit.
+    ///     order until the total cost is within the limit. A value that costs more than the limit
+    ///     by itself isn't kept, and doesn't evict other entries. Pass `nil`, the default, for no limit.
     ///     Entries loaded from storage aren't evicted until the next addition. Entries whose values
     ///     haven't been loaded count with the cost recorded when they were stored; values stored
     ///     by a cache without a cost limit are loaded with the entries to compute their cost.
@@ -541,7 +542,15 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///
     /// Additions call this method before persisting their entries, so entries it evicts
     /// right away are never written to storage.
+    ///
+    /// Entries that cost more than the limit by themselves go first, since evicting the others
+    /// can't make room for them.
     private func enforceLimits() {
+        if let costLimit, loadedTotalCost > costLimit.maxCost {
+            for slot in slots.values where (slot.metadata.cost ?? 0) > costLimit.maxCost {
+                remove(slot.metadata.key)
+            }
+        }
         if let maxCount, slots.count > maxCount {
             evictUntil(maxCount: maxCount)
         }
