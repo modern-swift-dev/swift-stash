@@ -157,6 +157,7 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     ///
     /// Use this initializer to keep entries outside the app cache directory, for example in
     /// Application Support, where the system doesn't purge them, or in an app group container.
+    /// Device backups include such directories unless you set `isExcludedFromBackup` on them.
     /// The directory is created if it doesn't already exist. The engine doesn't coordinate with
     /// other processes, so don't let an app and its extensions use one directory at the same time.
     ///
