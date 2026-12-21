@@ -305,6 +305,27 @@ struct DiskStorageEngineTests {
         engine.clear()
     }
 
+    @Test func entryFilesThatFailToReadAreKept() throws {
+        let name = directories.make("TestReadFailure")
+        #expect(createEngineWithDirectory(name).persist(CacheEntry(key: "key", value: "value")))
+        let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
+        let file = directory.appendingPathComponent("key".cacheEntryFileName)
+        let aside = directory.appendingPathComponent("aside")
+        let engine = createEngineWithDirectory(name)
+        #expect(engine.loadMetadata()?.count == 1)
+        // Reading a symbolic link to itself fails with an error that isn't about permissions.
+        try FileManager.default.moveItem(at: file, to: aside)
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: file)
+
+        #expect(engine.loadValue(for: "key") == nil)
+        #expect(createEngineWithDirectory(name).load().isEmpty)
+
+        // Replacing the link fails if either engine deleted it.
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: aside, to: file)
+        #expect(engine.loadValue(for: "key") == "value")
+    }
+
     @Test func loadEmptyDirectory() {
         let dirName = directories.make("TestLoadEmpty")
         let engine = createEngineWithDirectory(dirName)

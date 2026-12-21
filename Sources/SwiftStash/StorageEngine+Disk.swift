@@ -204,8 +204,8 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
 
     /// Loads decodable cache-entry files from the storage directory.
     ///
-    /// Files that cannot be read, decoded, or deserialized are removed on a best-effort
-    /// basis. Files that cannot be opened, such as protected files while the device is locked,
+    /// Files that cannot be decrypted, decoded, or deserialized are removed on a best-effort
+    /// basis. Files that cannot be read, such as protected files while the device is locked,
     /// are skipped and left in place. If the directory cannot be enumerated, this method
     /// returns an empty array.
     /// Equivalent keys are merged by newest creation date, then last-access date.
@@ -231,8 +231,8 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
 
     /// Reads and deserializes the value stored for a key.
     ///
-    /// A file that can't be read, decoded, or deserialized is removed. A file that can't be
-    /// opened, such as a protected file while the device is locked, is left in place.
+    /// A file that can't be decrypted, decoded, or deserialized is removed. A file that can't be
+    /// read, such as a protected file while the device is locked, is left in place.
     ///
     /// - Parameter key: The key of the entry whose value to load.
     /// - Returns: The stored value, or `nil` when it's missing or can't be read.
@@ -241,15 +241,22 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
             _ = scan()
         }
         let url = currentFiles[key] ?? entryFileURL(for: key)
+        let data: Data
         do {
-            if let value = try serializer.deserialize(format.decodeFile(at: url).value) {
+            data = try format.decodeFile(at: url).value
+        } catch {
+            log(error)
+            if isDamaged(error) {
+                delete(forKey: key)
+            }
+            return nil
+        }
+        do {
+            if let value = try serializer.deserialize(data) {
                 return value
             }
         } catch {
             log(error)
-            if isPermissionDenied(error) {
-                return nil
-            }
         }
         delete(forKey: key)
         return nil
@@ -398,7 +405,7 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
         entryFiles.removeAll()
         currentFiles.removeAll()
         var newest: [KeyType: ScannedFile] = [:]
-        var unopenedFiles: Set<URL> = []
+        var unreadFiles: Set<URL> = []
         // Listing by name keeps file URLs comparable with `entryFileURL(for:)`. Listing URLs can
         // resolve symbolic links in the directory's path, such as /var to /private/var, and the
         // canonical file would then look like a legacy alias of itself and be deleted.
@@ -420,10 +427,10 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
                 newest[key] = scanned
             } catch {
                 log(error)
-                if isPermissionDenied(error) {
-                    unopenedFiles.insert(fileURL)
-                } else {
+                if isDamaged(error) {
                     try? FileManager.default.removeItem(at: fileURL)
+                } else {
+                    unreadFiles.insert(fileURL)
                 }
             }
         }
@@ -432,8 +439,8 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
             headers[key] = scanned.header
             currentFiles[key] = scanned.url
             let url = entryFileURL(for: key)
-            // An entry file that can't be opened may be newer, so don't migrate over it.
-            guard entryFiles[key] != Set([url]) || scanned.isLegacyFormat, !unopenedFiles.contains(url) else {
+            // An entry file that can't be read may be newer, so don't migrate over it.
+            guard entryFiles[key] != Set([url]) || scanned.isLegacyFormat, !unreadFiles.contains(url) else {
                 continue
             }
             do {
@@ -474,14 +481,12 @@ extension URL {
     }
 }
 
-/// Whether an error means an entry file can't be opened, as with a protected file while the
-/// device is locked, rather than that it's damaged.
-private func isPermissionDenied(_ error: any Error) -> Bool {
-    guard let error = error as? CocoaError else {
-        return false
-    }
-    // Opening a file handle reports a write error on Apple platforms even when reading.
-    return error.code == .fileReadNoPermission || error.code == .fileWriteNoPermission
+/// Whether an error from ``EntryFileFormat`` means an entry file's contents are unusable.
+///
+/// Any other error means the file couldn't be read, perhaps only for now, as with a protected
+/// file while the device is locked or when the process has too many files open.
+private func isDamaged(_ error: any Error) -> Bool {
+    error is DecodingError || error is CryptoKitError || (error as? CocoaError)?.code == .fileReadCorruptFile
 }
 
 #if canImport(os)
