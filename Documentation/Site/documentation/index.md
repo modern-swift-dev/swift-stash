@@ -40,3 +40,7 @@ Copy from independent executable Swift packages in the repository.
 Generated documentation for public cache, storage, serializer, and key types.
 
 [Open API reference](/docs/swift-stash/api/documentation/swiftstash/)
+
+## [SwiftStashNetworkTime API reference](/docs/swift-stash/api/swiftstashnetworktime/documentation/swiftstashnetworktime/)
+
+Expire entries against NTP time with NetworkTimeClock, so a changed device date doesn't affect the cache.
