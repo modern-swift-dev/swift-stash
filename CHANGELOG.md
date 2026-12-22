@@ -4,6 +4,8 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-21
+
 ### Fixed
 
 - When storage failed to persist a value, such as on a full disk, unloading values under memory pressure or reloading the cache returned the value it had replaced, or lost the entry. The cache now keeps values that weren't persisted in memory, and deletes the stored value they replace.
@@ -110,7 +112,8 @@ These are breaking changes. Each removed API has a replacement:
 
 Initial release.
 
-[Unreleased]: https://github.com/modern-swift-dev/swift-stash/compare/2.0.0...HEAD
+[Unreleased]: https://github.com/modern-swift-dev/swift-stash/compare/2.0.1...HEAD
+[2.0.1]: https://github.com/modern-swift-dev/swift-stash/compare/2.0.0...2.0.1
 [2.0.0]: https://github.com/modern-swift-dev/swift-stash/compare/1.1.1...2.0.0
 [1.1.1]: https://github.com/modern-swift-dev/swift-stash/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/modern-swift-dev/swift-stash/compare/1.0.0...1.1.0

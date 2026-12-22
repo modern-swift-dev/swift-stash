@@ -21,7 +21,7 @@ Add SwiftStash to your package dependencies:
 dependencies: [
     .package(
         url: "https://github.com/modern-swift-dev/swift-stash.git",
-        from: "2.0.0"
+        from: "2.0.1"
     )
 ]
 ```
