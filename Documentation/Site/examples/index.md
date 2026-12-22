@@ -29,8 +29,6 @@ DiskCacheExample
 
 <!-- include: Examples/disk-cache/Sources/DiskCacheExample/main.swift -->
 
-<a id="encrypted-disk-cache"></a>
-
 ## Encrypted disk cache
 
 An encryption key encrypts each entry file. On platforms without CryptoKit, the package adds swift-crypto for `SymmetricKey`, as [Encrypting entries on disk](/docs/swift-stash/documentation/encrypting-entries-on-disk/) shows.
