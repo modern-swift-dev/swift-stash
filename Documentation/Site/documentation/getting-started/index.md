@@ -13,7 +13,7 @@ Start with memory storage. Move to disk when an entry needs to survive beyond th
 
 ## Requirements
 
-- Swift 6.0 or later
+- Swift 6.4 or later
 
 - macOS 14, iOS 17, tvOS 17, watchOS 10, or visionOS 1 or later
 

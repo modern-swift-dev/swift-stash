@@ -2,7 +2,11 @@
 
 All notable changes to SwiftStash are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.1.0] - 2026-12-24
+
+### Changed
+
+- SwiftStash requires Swift 6.4.
 
 ## [2.0.1] - 2026-12-21
 
@@ -112,7 +116,7 @@ These are breaking changes. Each removed API has a replacement:
 
 Initial release.
 
-[Unreleased]: https://github.com/modern-swift-dev/swift-stash/compare/2.0.1...HEAD
+[2.1.0]: https://github.com/modern-swift-dev/swift-stash/compare/2.0.1...2.1.0
 [2.0.1]: https://github.com/modern-swift-dev/swift-stash/compare/2.0.0...2.0.1
 [2.0.0]: https://github.com/modern-swift-dev/swift-stash/compare/1.1.1...2.0.0
 [1.1.1]: https://github.com/modern-swift-dev/swift-stash/compare/1.1.0...1.1.1

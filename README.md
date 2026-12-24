@@ -6,12 +6,12 @@ SwiftStash is a small, concurrency-safe cache for Swift. It provides an actor-is
 
 ## Requirements
 
-- Swift 6.0+
+- Swift 6.4+
 - macOS 14+
 - iOS and tvOS 17+
 - watchOS 10+
 - visionOS 1+
-- Linux with Swift 6.0+
+- Linux with Swift 6.4+
 
 ## Installation
 
@@ -21,7 +21,7 @@ Add SwiftStash to your package dependencies:
 dependencies: [
     .package(
         url: "https://github.com/modern-swift-dev/swift-stash.git",
-        from: "2.0.1"
+        from: "2.1.0"
     )
 ]
 ```

@@ -37,17 +37,3 @@ jobs:
           for example in Examples/*/; do
             swift build --package-path "$example" 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
           done
-
-  # The oldest supported Swift version. Current xcbeautify releases don't build
-  # with Swift 6.0, so this job uses plain output.
-  linux-minimum-swift:
-    runs-on: ubuntu-24.04
-    container: swift:6.0
-    steps:
-      - uses: actions/checkout@v6
-      - name: Verify Swift 6.0
-        run: swift --version | grep -F 'Swift version 6.0'
-      - name: Release build
-        run: swift build -c release
-      - name: Release tests
-        run: swift test -c release
