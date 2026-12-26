@@ -115,7 +115,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     #if canImport(Darwin)
         /// Releases loaded values when the system reports memory pressure, once the cache knows
         /// its storage engine can load them again
-        private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
+        private var memoryPressureSource: any DispatchSourceMemoryPressure?
     #endif
 
     /// An entry's metadata, and its value once loaded from storage
