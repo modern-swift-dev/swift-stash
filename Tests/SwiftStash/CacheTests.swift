@@ -34,7 +34,7 @@ struct CacheTests {
 
     private let clock = ManualClock(now: Date(timeIntervalSince1970: 1_746_364_519))
 
-    @Test func fifoEvictionByThreshold() async {
+    @Test func `fifo eviction by threshold`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .fifo(threshold: 15.0), storageEngine: storage, clock: clock)
 
@@ -54,7 +54,7 @@ struct CacheTests {
         #expect(isEmpty)
     }
 
-    @Test func fifoEvictionByCount() async {
+    @Test func `fifo eviction by count`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .fifo(threshold: 15.0), storageEngine: storage, clock: clock)
 
@@ -78,7 +78,7 @@ struct CacheTests {
 
     // MARK: - LIFO Tests
 
-    @Test func lifoEvictionByThreshold() async {
+    @Test func `lifo eviction by threshold`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .fifo(threshold: 15.0), storageEngine: storage, clock: clock)
 
@@ -99,7 +99,7 @@ struct CacheTests {
         #expect(lastItem != nil)
     }
 
-    @Test func lifoEvictionByCount() async {
+    @Test func `lifo eviction by count`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lifo(threshold: 15.0), storageEngine: storage, clock: clock)
 
@@ -123,7 +123,7 @@ struct CacheTests {
 
     // MARK: - LRU Tests
 
-    @Test func lruEvictionByThreshold() async {
+    @Test func `lru eviction by threshold`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 15.0), storageEngine: storage, clock: clock)
 
@@ -148,7 +148,7 @@ struct CacheTests {
         #expect(item != nil)
     }
 
-    @Test func lruEvictionByCount() async {
+    @Test func `lru eviction by count`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 15.0), storageEngine: storage, clock: clock)
 
@@ -178,7 +178,7 @@ struct CacheTests {
 
     // MARK: - Cache Utility Methods Tests
 
-    @Test func keysReturnsAllKeys() async {
+    @Test func `keys returns all keys`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -190,7 +190,7 @@ struct CacheTests {
         #expect(keys.sorted() == ["a", "b", "c"])
     }
 
-    @Test func valuesReturnsAllValues() async {
+    @Test func `values returns all values`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -203,7 +203,7 @@ struct CacheTests {
         #expect(values.contains { $0.value == "second" })
     }
 
-    @Test func entryReturnsEntryAndUpdatesAccess() async {
+    @Test func `entry returns entry and updates access`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -220,7 +220,7 @@ struct CacheTests {
         case entry
     }
 
-    @Test func readsPersistAccessAcrossReload() async throws {
+    @Test func `reads persist access across reload`() async throws {
         for method in ReadMethod.allCases {
             let directory = directories.make("TestReadPersistence")
             let directoryURL = URL.swiftStashCacheDirectory.appendingPathComponent(directory)
@@ -259,7 +259,7 @@ struct CacheTests {
         }
     }
 
-    @Test func expirationIncludesThresholdBoundaryForEveryPolicy() async {
+    @Test func `expiration includes threshold boundary for every policy`() async {
         typealias TestCache = Cache<MemoryStorageEngine<String, String>>
         let caches = [
             TestCache(policy: .fifo(threshold: 10), storageEngine: MemoryStorageEngine(), clock: clock),
@@ -283,7 +283,7 @@ struct CacheTests {
     /// The eviction policies, each with a 10-second threshold.
     static let policies: [EvictionPolicy] = [.fifo(threshold: 10), .lifo(threshold: 10), .lru(threshold: 10)]
 
-    @Test func cacheTypeIsDerivedFromTheStorageEngine() async {
+    @Test func `cache type is derived from the storage engine`() async {
         typealias IntCache = Cache<MemoryStorageEngine<String, Int>>
         let valueType: IntCache.CacheType.Type = Int.self
         let keyType: IntCache.KeyType.Type = String.self
@@ -295,14 +295,14 @@ struct CacheTests {
         #expect(await cache["answer"] == 42)
     }
 
-    @Test func nestedEvictionPolicyNameRefersToTheSharedType() {
+    @Test func `nested eviction policy name refers to the shared type`() {
         let nested: Cache<MemoryStorageEngine<String, String>>.EvictionPolicy = .lru(threshold: 10)
         let shared: EvictionPolicy = nested
         #expect(shared == .lru(threshold: 10))
         #expect(shared != .fifo(threshold: 10))
     }
 
-    @Test(arguments: Self.policies) func subscriptDoesNotReturnExpiredValues(
+    @Test(arguments: Self.policies) func `subscript does not return expired values`(
         policy: EvictionPolicy
     ) async {
         let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
@@ -313,7 +313,7 @@ struct CacheTests {
         #expect(await cache.isEmpty)
     }
 
-    @Test(arguments: Self.policies) func entryDoesNotReturnExpiredEntries(
+    @Test(arguments: Self.policies) func `entry does not return expired entries`(
         policy: EvictionPolicy
     ) async {
         let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
@@ -324,7 +324,7 @@ struct CacheTests {
         #expect(await cache.isEmpty)
     }
 
-    @Test(arguments: Self.policies) func valuesSkipsExpiredValues(
+    @Test(arguments: Self.policies) func `values skips expired values`(
         policy: EvictionPolicy
     ) async {
         let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
@@ -337,7 +337,7 @@ struct CacheTests {
         #expect(await cache.keys() == ["fresh"])
     }
 
-    @Test(arguments: Self.policies) func valuesReadJustBeforeExpiryAreReturned(
+    @Test(arguments: Self.policies) func `values read just before expiry are returned`(
         policy: EvictionPolicy
     ) async {
         let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
@@ -347,7 +347,7 @@ struct CacheTests {
         #expect(await cache["key"] == "value")
     }
 
-    @Test func expiredReadRemovesTheEntryFromStorage() async {
+    @Test func `expired read removes the entry from storage`() async {
         let directory = directories.make("TestExpiredRead")
         let storage = DiskStorageEngine(directory: directory, serializer: TextDiskStorageSerializer())
         let cache = Cache(policy: .fifo(threshold: 10), storageEngine: storage, clock: clock)
@@ -360,7 +360,7 @@ struct CacheTests {
         #expect(reloaded.load().isEmpty)
     }
 
-    @Test(arguments: Self.policies) func evictionBreaksDateTiesByKey(policy: EvictionPolicy) async {
+    @Test(arguments: Self.policies) func `eviction breaks date ties by key`(policy: EvictionPolicy) async {
         let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         await cache.add(["c", "a", "e", "b", "d"].map { ($0, $0) })
 
@@ -416,7 +416,7 @@ struct CacheTests {
         }
     }
 
-    @Test func evictingOneEntryRanksEachEntryOnce() async {
+    @Test func `evicting one entry ranks each entry once`() async {
         let counter = RankingCounter()
         let cache = Cache(storageEngine: MemoryStorageEngine<CountedKey, Int>(), clock: clock, maxCount: 100)
         await cache.add((0 ..< 100).map { (CountedKey(id: $0, counter: counter), $0) })
@@ -445,7 +445,7 @@ struct CacheTests {
         func clear() {}
     }
 
-    @Test(arguments: Self.policies) func readsPersistAccessOnlyForLRU(policy: EvictionPolicy) async {
+    @Test(arguments: Self.policies) func `reads persist access only for LRU`(policy: EvictionPolicy) async {
         let storage = CountingStorageEngine()
         let cache = Cache(policy: policy, storageEngine: storage, clock: clock)
         await cache.add("one", for: "first")
@@ -461,7 +461,7 @@ struct CacheTests {
         #expect(storage.persistCount == (policy == .lru(threshold: 10) ? 4 : 2))
     }
 
-    @Test(arguments: Self.policies) func containsReportsUnexpiredEntries(policy: EvictionPolicy) async {
+    @Test(arguments: Self.policies) func `contains reports unexpired entries`(policy: EvictionPolicy) async {
         let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         await cache.add("value", for: "key")
 
@@ -472,7 +472,7 @@ struct CacheTests {
         #expect(await !cache.contains("key"))
     }
 
-    @Test func containsDoesNotRecordAccess() async {
+    @Test func `contains does not record access`() async {
         let storage = CountingStorageEngine()
         let cache = Cache(policy: .lru(threshold: 10), storageEngine: storage, clock: clock)
         await cache.add("one", for: "first")
@@ -488,7 +488,7 @@ struct CacheTests {
     }
 
     @Test(arguments: [EvictionPolicy.fifo(threshold: .infinity), .lifo(threshold: .infinity), .lru(threshold: .infinity)])
-    func infiniteThresholdsNeverExpireEntries(policy: EvictionPolicy) async {
+    func `infinite thresholds never expire entries`(policy: EvictionPolicy) async {
         let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock, maxCount: 2)
         await cache.add("one", for: "first")
         await cache.add("lifetime", for: "limited", expiresAfter: 60)
@@ -500,7 +500,7 @@ struct CacheTests {
         #expect(await cache["first"] == "one")
     }
 
-    @Test func entriesEvictedAsTheyAreAddedAreNotPersisted() async {
+    @Test func `entries evicted as they are added are not persisted`() async {
         let storage = CountingStorageEngine()
         let cache = Cache(policy: .lifo(threshold: 300), storageEngine: storage, clock: clock, maxCount: 1)
 
@@ -513,7 +513,7 @@ struct CacheTests {
         #expect(storage.persistCount == 1)
     }
 
-    @Test func entriesOverTheCostLimitAreNotPersisted() async {
+    @Test func `entries over the cost limit are not persisted`() async {
         let storage = CountingStorageEngine()
         let cache = Cache(
             storageEngine: storage,
@@ -528,7 +528,7 @@ struct CacheTests {
         #expect(storage.persistCount == 1)
     }
 
-    @Test func lruPersistsAnEntrysAccessOncePerInterval() async {
+    @Test func `lru persists an entry's access once per interval`() async {
         let storage = CountingStorageEngine()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
         await cache.add("value", for: "key")
@@ -543,7 +543,7 @@ struct CacheTests {
         #expect(await cache.entry(for: "key")?.accessCount == 11)
     }
 
-    @Test func accessPersistenceIntervalIsAHundredthOfTheThresholdUpToAMinute() {
+    @Test func `access persistence interval is a hundredth of the threshold up to a minute`() {
         typealias TestCache = Cache<MemoryStorageEngine<String, String>>
         #expect(TestCache.accessPersistenceInterval(for: 10) == 0.1)
         #expect(TestCache.accessPersistenceInterval(for: 300) == 3)
@@ -552,7 +552,7 @@ struct CacheTests {
         #expect(TestCache.accessPersistenceInterval(for: 0) == 0)
     }
 
-    @Test func lruAccessCountSurvivesReload() async {
+    @Test func `lru access count survives reload`() async {
         let directory = directories.make("TestAccessCountReload")
         let cache = Cache(
             policy: .lru(threshold: 300),
@@ -573,7 +573,7 @@ struct CacheTests {
         #expect(await reloaded.entry(for: "key")?.accessCount == 3)
     }
 
-    @Test func initIsSynchronousAndLoadsStoredEntries() async {
+    @Test func `init is synchronous and loads stored entries`() async {
         let directory = directories.make("TestSynchronousInit")
         let storage = DiskStorageEngine(directory: directory, serializer: TextDiskStorageSerializer())
         storage.persist(CacheEntry(key: "key", value: "value", creation: clock.now, lastAccess: clock.now))
@@ -590,7 +590,7 @@ struct CacheTests {
         )
     }
 
-    @Test(arguments: Self.policies) func addEnforcesMaxCount(policy: EvictionPolicy) async {
+    @Test(arguments: Self.policies) func `add enforces max count`(policy: EvictionPolicy) async {
         let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock, maxCount: 2)
         for key in ["a", "b", "c"] {
             await cache.add(key, for: key)
@@ -605,7 +605,7 @@ struct CacheTests {
         #expect(await cache.keys().sorted() == expected)
     }
 
-    @Test func batchAddEnforcesMaxCount() async {
+    @Test func `batch add enforces max count`() async {
         let cache = Cache(policy: .fifo(threshold: 10), storageEngine: MemoryStorageEngine<String, String>(), clock: clock, maxCount: 3)
         await cache.add("old", for: "old")
         clock.advance(by: 1)
@@ -615,7 +615,7 @@ struct CacheTests {
         #expect(await cache.keys().sorted() == ["c", "d", "e"])
     }
 
-    @Test func maxCountRemovesExpiredEntriesFirst() async {
+    @Test func `max count removes expired entries first`() async {
         // By count alone, LIFO would evict the new entry; the expired one goes first instead.
         let cache = Cache(policy: .lifo(threshold: 10), storageEngine: MemoryStorageEngine<String, String>(), clock: clock, maxCount: 2)
         await cache.add("old", for: "old")
@@ -628,14 +628,14 @@ struct CacheTests {
         #expect(await cache.keys().sorted() == ["new", "recent"])
     }
 
-    @Test func withoutMaxCountAddKeepsEveryEntry() async {
+    @Test func `without max count add keeps every entry`() async {
         let cache = Cache(policy: .fifo(threshold: 10), storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         await cache.add((0 ..< 100).map { ("\($0)", "\($0)") })
 
         #expect(await cache.count == 100)
     }
 
-    @Test func valuesDoesNotChangeLRUOrder() async {
+    @Test func `values does not change LRU order`() async {
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         // "b" is older, but sorts after "a", so a tie in access dates would evict "a".
         await cache.add("older", for: "b")
@@ -650,7 +650,7 @@ struct CacheTests {
         #expect(await cache.keys() == ["a"])
     }
 
-    @Test func valuesDoesNotExtendLRULifetimes() async {
+    @Test func `values does not extend LRU lifetimes`() async {
         let cache = Cache(policy: .lru(threshold: 10), storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         await cache.add("value", for: "key")
         clock.advance(by: 9)
@@ -665,7 +665,7 @@ struct CacheTests {
     // MARK: - Per-Entry Expiration
 
     @Test(arguments: [EvictionPolicy.fifo(threshold: 300), .lifo(threshold: 300), .lru(threshold: 300)])
-    func entryExpiresAfterItsOwnLifetime(policy: EvictionPolicy) async {
+    func `entry expires after its own lifetime`(policy: EvictionPolicy) async {
         let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         let entry = await cache.add("value", for: "key", expiresAfter: 10)
         #expect(entry.expiration == clock.now.addingTimeInterval(10))
@@ -680,7 +680,7 @@ struct CacheTests {
         #expect(await cache.isEmpty)
     }
 
-    @Test func policyThresholdStillAppliesToEntriesWithLongerLifetimes() async {
+    @Test func `policy threshold still applies to entries with longer lifetimes`() async {
         let cache = Cache(policy: .fifo(threshold: 10), storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         await cache.add("value", for: "key", expiresAfter: 300)
         clock.advance(by: 10)
@@ -688,7 +688,7 @@ struct CacheTests {
         #expect(await cache["key"] == nil)
     }
 
-    @Test func readsDoNotExtendAnEntrysLifetime() async {
+    @Test func `reads do not extend an entry's lifetime`() async {
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         await cache.add("value", for: "key", expiresAfter: 10)
         for _ in 0 ..< 3 {
@@ -701,7 +701,7 @@ struct CacheTests {
         #expect(await cache["key"] == nil)
     }
 
-    @Test func entriesWithoutLifetimeFollowOnlyThePolicy() async {
+    @Test func `entries without lifetime follow only the policy`() async {
         let cache = Cache(policy: .fifo(threshold: 300), storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         let entry = await cache.add("value", for: "key")
         clock.advance(by: 299)
@@ -710,7 +710,7 @@ struct CacheTests {
         #expect(await cache["key"] == "value")
     }
 
-    @Test func batchAndIdentifiableAddsAcceptALifetime() async {
+    @Test func `batch and identifiable adds accept a lifetime`() async {
         let cache = Cache(policy: .fifo(threshold: 300), storageEngine: MemoryStorageEngine<String, TestItem>(), clock: clock)
         await cache.add([("a", TestItem(id: "a", value: "a")), ("b", TestItem(id: "b", value: "b"))], expiresAfter: 10)
         await cache.add(TestItem(id: "c", value: "c"), expiresAfter: 20)
@@ -725,7 +725,7 @@ struct CacheTests {
         #expect(await cache.keys() == ["d"])
     }
 
-    @Test func entryExpirationSurvivesReload() async {
+    @Test func `entry expiration survives reload`() async {
         let directory = directories.make("TestExpirationReload")
         let cache = Cache(
             policy: .fifo(threshold: 300),
@@ -744,7 +744,7 @@ struct CacheTests {
         #expect(await reloaded["key"] == nil)
     }
 
-    @Test func entryReturnsNilForMissingKey() async {
+    @Test func `entry returns nil for missing key`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -752,7 +752,7 @@ struct CacheTests {
         #expect(entry == nil)
     }
 
-    @Test func removeDeletesEntry() async {
+    @Test func `remove deletes entry`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -770,7 +770,7 @@ struct CacheTests {
         #expect(remainingItem != nil)
     }
 
-    @Test func removeNonexistentKeyDoesNothing() async {
+    @Test func `remove nonexistent key does nothing`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -781,7 +781,7 @@ struct CacheTests {
         #expect(count == 1)
     }
 
-    @Test func clearRemovesAllEntries() async {
+    @Test func `clear removes all entries`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -799,7 +799,7 @@ struct CacheTests {
 
     // MARK: - Batch Add and Subscript Tests
 
-    @Test func batchAddMultipleValues() async {
+    @Test func `batch add multiple values`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -822,7 +822,7 @@ struct CacheTests {
 
     // MARK: - EvictUntil Edge Cases
 
-    @Test func evictUntilZeroClearsCache() async {
+    @Test func `evict until zero clears cache`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -836,7 +836,7 @@ struct CacheTests {
         #expect(isEmpty)
     }
 
-    @Test func evictUntilWhenUnderMaxReturnsCount() async {
+    @Test func `evict until when under max returns count`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -850,7 +850,7 @@ struct CacheTests {
 
     // MARK: - Identifiable Extension Test
 
-    @Test func addIdentifiableUsesIdAsKey() async {
+    @Test func `add identifiable uses id as key`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lru(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -864,7 +864,7 @@ struct CacheTests {
 
     // MARK: - Typed Key Tests
 
-    @Test func enumKeyOperationsUseTheDeclaredKeyType() async {
+    @Test func `enum key operations use the declared key type`() async {
         let storage = MemoryStorageEngine<TestKey, TestItem>()
         let cache = Cache(storageEngine: storage, clock: clock)
 
@@ -891,7 +891,7 @@ struct CacheTests {
         #expect(await cache.keys() == [.first])
     }
 
-    @Test func enumKeyParticipatesInEviction() async {
+    @Test func `enum key participates in eviction`() async {
         let storage = MemoryStorageEngine<TestKey, TestItem>()
         let cache = Cache(policy: .fifo(threshold: 300), storageEngine: storage, clock: clock)
 
@@ -906,7 +906,7 @@ struct CacheTests {
         #expect(await cache[.second]?.value == "second")
     }
 
-    @Test func identifiableValueUsesMatchingEnumId() async {
+    @Test func `identifiable value uses matching enum id`() async {
         let storage = MemoryStorageEngine<TestKey, KeyedTestItem>()
         let cache = Cache(storageEngine: storage, clock: clock)
         let item = KeyedTestItem(id: .second, value: "value")
@@ -919,7 +919,7 @@ struct CacheTests {
 
     // MARK: - LIFO Threshold Test (Corrected)
 
-    @Test func lifoEvictionByThresholdCorrect() async {
+    @Test func `lifo eviction by threshold correct`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lifo(threshold: 15.0), storageEngine: storage, clock: clock)
 

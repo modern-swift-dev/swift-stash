@@ -9,7 +9,7 @@ import Testing
         let value: Int
     }
 
-    @Test func serializeAndDeserialize() throws {
+    @Test func `serialize and deserialize`() throws {
         let serializer = JsonDiskStorageSerializer<TestCodable>()
         let original = TestCodable(name: "test", value: 42)
 
@@ -19,7 +19,7 @@ import Testing
         #expect(deserialized == original)
     }
 
-    @Test func serializeString() throws {
+    @Test func `serialize string`() throws {
         let serializer = JsonDiskStorageSerializer<String>()
         let original = "Hello, World!"
 
@@ -29,7 +29,7 @@ import Testing
         #expect(deserialized == original)
     }
 
-    @Test func serializeArray() throws {
+    @Test func `serialize array`() throws {
         let serializer = JsonDiskStorageSerializer<[Int]>()
         let original = [1, 2, 3, 4, 5]
 
@@ -39,7 +39,7 @@ import Testing
         #expect(deserialized == original)
     }
 
-    @Test func deserializeInvalidDataReturnsNil() throws {
+    @Test func `deserialize invalid data returns nil`() throws {
         let serializer = JsonDiskStorageSerializer<TestCodable>()
         let invalidData = Data("not json".utf8)
 

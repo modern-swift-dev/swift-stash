@@ -35,7 +35,7 @@ struct FailedPersistenceTests {
         Cache(policy: .lru(threshold: 300), storageEngine: DiskStorageEngine(directory: directory, serializer: serializer), clock: clock)
     }
 
-    @Test func unloadingKeepsValuesThatWereNotPersisted() async {
+    @Test func `unloading keeps values that were not persisted`() async {
         let cache = makeCache(directories.make("TestFailedPersistenceUnload"))
         await cache.add("old", for: "replaced")
         serializer.setFails(true)
@@ -48,7 +48,7 @@ struct FailedPersistenceTests {
         #expect(await cache["added"] == "value")
     }
 
-    @Test func aReplacedValueIsNotReloaded() async {
+    @Test func `a replaced value is not reloaded`() async {
         let directory = directories.make("TestFailedPersistenceReload")
         let cache = makeCache(directory)
         await cache.add([("one", "old"), ("two", "old")])
@@ -60,7 +60,7 @@ struct FailedPersistenceTests {
         #expect(await makeCache(directory).isEmpty)
     }
 
-    @Test func anLRUReadPersistsAValueThatWasNotPersisted() async {
+    @Test func `an LRU read persists a value that was not persisted`() async {
         let directory = directories.make("TestFailedPersistenceRetry")
         let cache = makeCache(directory)
         serializer.setFails(true)

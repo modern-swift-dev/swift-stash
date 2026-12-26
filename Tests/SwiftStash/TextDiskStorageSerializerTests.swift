@@ -4,7 +4,7 @@ import Testing
 
 @Suite(.serialized) struct TextDiskStorageSerializerTests {
 
-    @Test func serializeAndDeserializeUTF8() throws {
+    @Test func `serialize and deserialize UTF-8`() throws {
         let serializer = TextDiskStorageSerializer()
         let original = "Hello, World!"
 
@@ -14,7 +14,7 @@ import Testing
         #expect(deserialized == original)
     }
 
-    @Test func serializeAndDeserializeUnicode() throws {
+    @Test func `serialize and deserialize unicode`() throws {
         let serializer = TextDiskStorageSerializer()
         let original = "Hello, 世界! 🌍"
 
@@ -24,7 +24,7 @@ import Testing
         #expect(deserialized == original)
     }
 
-    @Test func serializeEmptyString() throws {
+    @Test func `serialize empty string`() throws {
         let serializer = TextDiskStorageSerializer()
         let original = ""
 
@@ -34,7 +34,7 @@ import Testing
         #expect(deserialized == original)
     }
 
-    @Test func deserializeWithDifferentEncoding() throws {
+    @Test func `deserialize with different encoding`() throws {
         let serializer = TextDiskStorageSerializer(encoding: .ascii)
         let original = "Hello"
 
@@ -44,7 +44,7 @@ import Testing
         #expect(deserialized == original)
     }
 
-    @Test func serializeUnrepresentableCharactersThrows() {
+    @Test func `serialize unrepresentable characters throws`() {
         let serializer = TextDiskStorageSerializer(encoding: .ascii)
 
         #expect(throws: TextDiskStorageSerializerError.unrepresentableValue(encoding: .ascii)) {

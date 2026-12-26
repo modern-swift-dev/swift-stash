@@ -4,12 +4,12 @@ import Testing
 
 struct CacheClockTests {
 
-    @Test func manualClockStartsAtItsInitialDate() {
+    @Test func `manual clock starts at its initial date`() {
         let start = Date(timeIntervalSince1970: 1000)
         #expect(ManualClock(now: start).now == start)
     }
 
-    @Test func manualClockAdvancesAndSets() {
+    @Test func `manual clock advances and sets`() {
         let clock = ManualClock(now: Date(timeIntervalSince1970: 1000))
 
         clock.advance(by: 30)
@@ -22,14 +22,14 @@ struct CacheClockTests {
         #expect(clock.now == Date(timeIntervalSince1970: 5))
     }
 
-    @Test func manualClockDoesNotMoveOnItsOwn() async throws {
+    @Test func `manual clock does not move on its own`() async throws {
         let clock = ManualClock()
         let before = clock.now
         try await Task.sleep(for: .milliseconds(10))
         #expect(clock.now == before)
     }
 
-    @Test func systemClockFollowsTheSystemDate() async throws {
+    @Test func `system clock follows the system date`() async throws {
         let clock = SystemClock()
         #expect(abs(clock.now.timeIntervalSinceNow) < 1)
 
@@ -38,7 +38,7 @@ struct CacheClockTests {
         #expect(clock.now > before)
     }
 
-    @Test func cacheTimestampsEntriesWithItsClock() async {
+    @Test func `cache timestamps entries with its clock`() async {
         let clock = ManualClock(now: Date(timeIntervalSince1970: 1000))
         let cache = Cache(storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
 
@@ -51,7 +51,7 @@ struct CacheClockTests {
         #expect(read?.lastAccess == Date(timeIntervalSince1970: 1005))
     }
 
-    @Test func cachesWithSeparateClocksExpireIndependently() async {
+    @Test func `caches with separate clocks expire independently`() async {
         let fastClock = ManualClock()
         let slowClock = ManualClock()
         let fast = Cache(policy: .fifo(threshold: 10), storageEngine: MemoryStorageEngine<String, String>(), clock: fastClock)

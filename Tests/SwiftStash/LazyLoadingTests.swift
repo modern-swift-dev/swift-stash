@@ -72,7 +72,7 @@ struct LazyLoadingTests {
         )
     }
 
-    @Test func creatingACacheDoesNotReadValues() async {
+    @Test func `creating a cache does not read values`() async {
         let directory = await storeEntries(["a": "one", "b": "two", "c": "three"])
         let serializer = CountingSerializer()
 
@@ -83,7 +83,7 @@ struct LazyLoadingTests {
         #expect(serializer.deserializeCount == 0)
     }
 
-    @Test func valuesAreReadOnceOnFirstUse() async {
+    @Test func `values are read once on first use`() async {
         let directory = await storeEntries(["a": "one", "b": "two"])
         let serializer = CountingSerializer()
         let cache = reopen(directory, serializer: serializer)
@@ -97,7 +97,7 @@ struct LazyLoadingTests {
         #expect(serializer.deserializeCount == 2)
     }
 
-    @Test func unloadValuesReleasesValuesThatCanBeReloaded() async {
+    @Test func `unload values releases values that can be reloaded`() async {
         let directory = await storeEntries(["a": "one"])
         let serializer = CountingSerializer()
         let cache = reopen(directory, serializer: serializer)
@@ -110,7 +110,7 @@ struct LazyLoadingTests {
         #expect(serializer.deserializeCount == 2)
     }
 
-    @Test func unloadValuesKeepsValuesThatCannotBeReloaded() async {
+    @Test func `unload values keeps values that cannot be reloaded`() async {
         let cache = Cache(storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         await cache.add("value", for: "key")
 
@@ -119,7 +119,7 @@ struct LazyLoadingTests {
         #expect(await cache["key"] == "value")
     }
 
-    @Test func removingAndEvictingUnloadedEntriesDeletesTheirFilesWithoutReadingThem() async {
+    @Test func `removing and evicting unloaded entries deletes their files without reading them`() async {
         let directory = await storeEntries(["a": "one", "b": "two", "c": "three"])
         let serializer = CountingSerializer()
         let cache = reopen(directory, serializer: serializer)
@@ -133,7 +133,7 @@ struct LazyLoadingTests {
         #expect(await reopened.keys() == ["c"])
     }
 
-    @Test func expiredUnloadedEntriesAreRemovedWithoutReadingThem() async {
+    @Test func `expired unloaded entries are removed without reading them`() async {
         let directory = await storeEntries(["a": "one"])
         let serializer = CountingSerializer()
         let cache = reopen(directory, serializer: serializer, policy: .fifo(threshold: 10))
@@ -144,7 +144,7 @@ struct LazyLoadingTests {
         #expect(await reopen(directory, serializer: CountingSerializer()).isEmpty)
     }
 
-    @Test func unreadableValuesAreRemovedWhenRead() async throws {
+    @Test func `unreadable values are removed when read`() async throws {
         let directory = await storeEntries(["a": "one", "b": "two"])
         let cache = reopen(directory, serializer: CountingSerializer())
         let file = URL.swiftStashCacheDirectory.appendingPathComponent(directory).appendingPathComponent("a".cacheEntryFileName)
@@ -154,7 +154,7 @@ struct LazyLoadingTests {
         #expect(await cache.keys() == ["b"])
     }
 
-    @Test func storedCostsAreUsedWithoutReadingValues() async {
+    @Test func `stored costs are used without reading values`() async {
         let limit = CostLimit<String>(maxCost: 100) { $0.count }
         let directory = await storeEntries(["a": "one", "b": "three"], costLimit: limit)
         let serializer = CountingSerializer()
@@ -165,7 +165,7 @@ struct LazyLoadingTests {
         #expect(serializer.deserializeCount == 0)
     }
 
-    @Test func entriesStoredWithoutACostAreReadToComputeIt() async {
+    @Test func `entries stored without a cost are read to compute it`() async {
         let directory = await storeEntries(["a": "one", "b": "three"])
         let serializer = CountingSerializer()
 
@@ -177,7 +177,7 @@ struct LazyLoadingTests {
         #expect(serializer.deserializeCount == 2)
     }
 
-    @Test func diskEngineLoadsMetadataWithoutValues() throws {
+    @Test func `disk engine loads metadata without values`() throws {
         let directory = directories.make("TestLoadMetadata")
         let serializer = CountingSerializer()
         let engine = DiskStorageEngine(directory: directory, serializer: serializer)
@@ -196,7 +196,7 @@ struct LazyLoadingTests {
         #expect(reopened.loadValue(for: "missing") == nil)
     }
 
-    @Test func enginesLoadEagerlyByDefault() {
+    @Test func `engines load eagerly by default`() {
         let engine = MemoryStorageEngine<String, String>()
         let date = Date(timeIntervalSince1970: 1000)
 
@@ -211,7 +211,7 @@ struct LazyLoadingTests {
         URL.swiftStashCacheDirectory.appendingPathComponent(directory).appendingPathComponent(key.cacheEntryFileName)
     }
 
-    @Test func lruReadsUpdateMetadataWithoutRewritingValues() async throws {
+    @Test func `lru reads update metadata without rewriting values`() async throws {
         let directory = await storeEntries(["a": "one"])
         let sizeBefore = try Data(contentsOf: fileURL(for: "a", in: directory)).count
         let serializer = CountingSerializer()
@@ -229,7 +229,7 @@ struct LazyLoadingTests {
         #expect(metadata.lastAccess == clock.now)
     }
 
-    @Test func headersWithoutRoomAreRewrittenAroundTheValue() async throws {
+    @Test func `headers without room are rewritten around the value`() async throws {
         let directory = await storeEntries(["a": "one"])
         let url = fileURL(for: "a", in: directory)
         // Remove the header padding so the updated header can't be written in place.
@@ -254,14 +254,14 @@ struct LazyLoadingTests {
         #expect(reopened.loadValue(for: "a") == "one")
     }
 
-    @Test func persistMetadataFailsWithoutAnEntryFile() {
+    @Test func `persist metadata fails without an entry file`() {
         let engine = DiskStorageEngine(directory: directories.make("TestMissingMetadata"), serializer: CountingSerializer())
         let date = Date(timeIntervalSince1970: 1000)
 
         #expect(!engine.persistMetadata(CacheEntryMetadata(key: "missing", creation: date, lastAccess: date)))
     }
 
-    @Test func persistMetadataRespectsWithoutOverwriting() {
+    @Test func `persist metadata respects without overwriting`() {
         let engine = DiskStorageEngine<String, String, CountingSerializer>(
             directory: directories.make("TestMetadataWithoutOverwriting"),
             serializer: CountingSerializer(),
@@ -302,7 +302,7 @@ struct LazyLoadingTests {
         DiskStorageEngine(directory: directory, serializer: CountingSerializer(), options: options, encryptionKey: encryptionKey)
     }
 
-    @Test func creatingAnEncryptedCacheDoesNotReadValues() async {
+    @Test func `creating an encrypted cache does not read values`() async {
         let directory = await storeEntries(["a": "one", "b": "two"], encryptionKey: encryptionKey)
         let serializer = CountingSerializer()
 
@@ -314,7 +314,7 @@ struct LazyLoadingTests {
         #expect(serializer.deserializeCount == 1)
     }
 
-    @Test func encryptedLRUReadsReSealOnlyTheEntryHeader() async throws {
+    @Test func `encrypted LRU reads re-seal only the entry header`() async throws {
         let directory = await storeEntries(["a": "one"], encryptionKey: encryptionKey)
         let url = try onlyEntryFile(in: directory)
         let before = try sealedRegions(of: url)
@@ -337,7 +337,7 @@ struct LazyLoadingTests {
         #expect(metadata.lastAccess == clock.now)
     }
 
-    @Test func encryptedHeadersWithoutRoomAreRewrittenAroundTheSealedValue() async throws {
+    @Test func `encrypted headers without room are rewritten around the sealed value`() async throws {
         let directory = directories.make("TestEncryptedHeaderWithoutRoom")
         #expect(encryptedEngine(directory).persist(CacheEntry(key: "a", value: "one", creation: clock.now, lastAccess: clock.now, accessCount: 9)))
         let url = try onlyEntryFile(in: directory)
@@ -367,7 +367,7 @@ struct LazyLoadingTests {
         #expect(reopened.loadValue(for: "a") == "one")
     }
 
-    @Test func reSealingAnEntryHeaderUsesAFreshNonce() throws {
+    @Test func `re-sealing an entry header uses a fresh nonce`() throws {
         let directory = directories.make("TestEncryptedFreshNonce")
         let engine = encryptedEngine(directory)
         let entry = CacheEntry(key: "a", value: "one", creation: clock.now, lastAccess: clock.now)
@@ -383,7 +383,7 @@ struct LazyLoadingTests {
         #expect(after.value == before.value)
     }
 
-    @Test func encryptedValuesThatCannotBeDecryptedAreRemovedWhenRead() async throws {
+    @Test func `encrypted values that cannot be decrypted are removed when read`() async throws {
         let directory = await storeEntries(["a": "one"], encryptionKey: encryptionKey)
         let url = try onlyEntryFile(in: directory)
         #expect(encryptedEngine(directory).persist(CacheEntry(key: "b", value: "two")))
@@ -398,7 +398,7 @@ struct LazyLoadingTests {
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
-    @Test func encryptedPersistMetadataFailsWithoutAnEntryFile() {
+    @Test func `encrypted persist metadata fails without an entry file`() {
         let date = Date(timeIntervalSince1970: 1000)
 
         #expect(!encryptedEngine(directories.make("TestEncryptedMissingMetadata")).persistMetadata(
@@ -406,7 +406,7 @@ struct LazyLoadingTests {
         ))
     }
 
-    @Test func encryptedPersistMetadataRespectsWithoutOverwriting() {
+    @Test func `encrypted persist metadata respects without overwriting`() {
         let engine = encryptedEngine(directories.make("TestEncryptedMetadataWithoutOverwriting"), options: [.withoutOverwriting])
         let date = Date(timeIntervalSince1970: 1000)
         let entry = CacheEntry(key: "key", value: "value", creation: date, lastAccess: date)

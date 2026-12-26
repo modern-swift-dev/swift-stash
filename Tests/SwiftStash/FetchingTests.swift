@@ -32,7 +32,7 @@ struct FetchingTests {
         Cache(policy: .lru(threshold: 300), storageEngine: MemoryStorageEngine(), clock: clock)
     }
 
-    @Test func cachedValuesAreReturnedWithoutFetching() async throws {
+    @Test func `cached values are returned without fetching`() async throws {
         let cache = makeCache()
         await cache.add("cached", for: "key")
 
@@ -41,7 +41,7 @@ struct FetchingTests {
         #expect(value == "cached")
     }
 
-    @Test func missingValuesAreFetchedAndAdded() async throws {
+    @Test func `missing values are fetched and added`() async throws {
         let cache = makeCache()
         let gate = FetchGate()
         await gate.open()
@@ -53,7 +53,7 @@ struct FetchingTests {
         #expect(await cache["key"] == "fetched")
     }
 
-    @Test func expiredValuesAreFetchedAgain() async throws {
+    @Test func `expired values are fetched again`() async throws {
         let cache = makeCache()
         await cache.add("old", for: "key", expiresAfter: 10)
         clock.advance(by: 10)
@@ -63,7 +63,7 @@ struct FetchingTests {
         #expect(await cache["key"] == nil)
     }
 
-    @Test func concurrentCallsShareOneFetch() async throws {
+    @Test func `concurrent calls share one fetch`() async throws {
         let cache = makeCache()
         let gate = FetchGate()
 
@@ -95,7 +95,7 @@ struct FetchingTests {
         return task
     }
 
-    @Test func aValueAddedDuringAFetchIsKept() async throws {
+    @Test func `a value added during a fetch is kept`() async throws {
         let cache = makeCache()
         let gate = FetchGate()
         let fetching = await startFetch(of: "fetched", in: cache, gate: gate)
@@ -107,7 +107,7 @@ struct FetchingTests {
         #expect(await cache["key"] == "added")
     }
 
-    @Test(arguments: [false, true]) func aValueFetchedWhileItsKeyIsRemovedIsNotAdded(clearing: Bool) async throws {
+    @Test(arguments: [false, true]) func `a value fetched while its key is removed is not added`(clearing: Bool) async throws {
         let cache = makeCache()
         let gate = FetchGate()
         let fetching = await startFetch(of: "fetched", in: cache, gate: gate)
@@ -123,7 +123,7 @@ struct FetchingTests {
         #expect(await cache["key"] == nil)
     }
 
-    @Test func aFetchStartedAfterARemovalReplacesTheEarlierFetch() async throws {
+    @Test func `a fetch started after a removal replaces the earlier fetch`() async throws {
         let cache = makeCache()
         let earlierGate = FetchGate()
         let laterGate = FetchGate()
@@ -141,7 +141,7 @@ struct FetchingTests {
         #expect(await cache["key"] == "later")
     }
 
-    @Test func failedFetchesAddNothingAndAreRetried() async throws {
+    @Test func `failed fetches add nothing and are retried`() async throws {
         let cache = makeCache()
 
         await #expect(throws: FetchError()) {

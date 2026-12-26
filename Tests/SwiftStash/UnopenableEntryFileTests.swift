@@ -49,7 +49,7 @@ struct UnopenableEntryFileTests {
         try FileManager.default.setAttributes([.posixPermissions: locked ? 0 : 0o644], ofItemAtPath: url.path)
     }
 
-    @Test(arguments: [false, true]) func scansKeepEntryFilesThatCannotBeOpened(encrypted: Bool) throws {
+    @Test(arguments: [false, true]) func `scans keep entry files that cannot be opened`(encrypted: Bool) throws {
         let name = directories.make("TestUnopenableScan")
         let file = try persist(key: "a", value: "one", in: name, encrypted: encrypted)
         _ = try persist(key: "b", value: "two", in: name, encrypted: encrypted)
@@ -62,7 +62,7 @@ struct UnopenableEntryFileTests {
         #expect(engine(name, encrypted: encrypted).load().map(\.key).sorted() == ["a", "b"])
     }
 
-    @Test(arguments: [false, true]) func loadingAValueKeepsAnEntryFileThatCannotBeOpened(encrypted: Bool) throws {
+    @Test(arguments: [false, true]) func `loading a value keeps an entry file that cannot be opened`(encrypted: Bool) throws {
         let name = directories.make("TestUnopenableValue")
         let file = try persist(key: "a", value: "one", in: name, encrypted: encrypted)
         let engine = engine(name, encrypted: encrypted)
@@ -76,7 +76,7 @@ struct UnopenableEntryFileTests {
         #expect(engine.loadValue(for: "a") == "one")
     }
 
-    @Test func cachesKeepEntryFilesTheyCannotOpen() async throws {
+    @Test func `caches keep entry files they cannot open`() async throws {
         let name = directories.make("TestUnopenableCache")
         let file = try persist(key: "a", value: "one", in: name)
         _ = try persist(key: "b", value: "two", in: name)
@@ -92,7 +92,7 @@ struct UnopenableEntryFileTests {
         #expect(await Cache(storageEngine: engine(name), clock: clock)["a"] == "one")
     }
 
-    @Test(arguments: [false, true]) func removingAKeyDeletesAnEntryFileTheCacheCouldNotOpen(lockedBeforeLoading: Bool) async throws {
+    @Test(arguments: [false, true]) func `removing a key deletes an entry file the cache could not open`(lockedBeforeLoading: Bool) async throws {
         let name = directories.make("TestUnopenableCacheRemoval")
         let file = try persist(key: "a", value: "one", in: name)
         let cache = Cache(storageEngine: engine(name), clock: clock)
@@ -108,7 +108,7 @@ struct UnopenableEntryFileTests {
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
-    @Test func olderLegacyFilesDoNotReplaceAnEntryFileThatCannotBeOpened() throws {
+    @Test func `older legacy files do not replace an entry file that cannot be opened`() throws {
         let name = directories.make("TestUnopenableMigration")
         let date = Date(timeIntervalSince1970: 1000)
         let engine = engine(name)
@@ -124,7 +124,7 @@ struct UnopenableEntryFileTests {
         #expect(self.engine(name).load().map(\.value) == ["new"])
     }
 
-    @Test func entryFilesThatCannotBeOpenedCanStillBeRemoved() throws {
+    @Test func `entry files that cannot be opened can still be removed`() throws {
         let name = directories.make("TestUnopenableRemoval")
         let first = try persist(key: "a", value: "one", in: name)
         let second = try persist(key: "b", value: "two", in: name)

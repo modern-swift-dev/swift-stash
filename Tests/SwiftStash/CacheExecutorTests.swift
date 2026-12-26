@@ -78,14 +78,14 @@ private final class ProbingStorageEngine: StorageEngine {
 struct CacheExecutorTests {
     private let clock = ManualClock(now: Date(timeIntervalSince1970: 1000))
 
-    @Test func cacheWorkRunsOnItsOwnQueue() async {
+    @Test func `cache work runs on its own queue`() async {
         let cache = Cache(storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
 
         #expect(await cache.isRunningOnItsQueue())
         #expect(!cache.executor.isCurrent)
     }
 
-    @Test func codeDispatchedToTheQueueIsIsolatedToTheCache() async {
+    @Test func `code dispatched to the queue is isolated to the cache`() async {
         let cache = Cache(storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         await cache.add("value", for: "key")
 
@@ -96,14 +96,14 @@ struct CacheExecutorTests {
         #expect(count == 1)
     }
 
-    @Test func eachCacheHasItsOwnQueue() async {
+    @Test func `each cache has its own queue`() async {
         let first = Cache(storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
         let second = Cache(storageEngine: MemoryStorageEngine<String, String>(), clock: clock)
 
         #expect(first.executor !== second.executor)
     }
 
-    @Test func storageEngineCallsRunOnTheCacheQueue() async {
+    @Test func `storage engine calls run on the cache queue`() async {
         let probe = ExecutorProbe()
         let cache = Cache(policy: .fifo(threshold: 300), storageEngine: ProbingStorageEngine(probe: probe), clock: clock)
         probe.attach(cache.executor)
@@ -115,7 +115,7 @@ struct CacheExecutorTests {
         #expect(probe.recordedChecks == [true, true, true, true])
     }
 
-    @Test func creatingACacheDefersLoadingToFirstUse() async {
+    @Test func `creating a cache defers loading to first use`() async {
         let probe = ExecutorProbe()
         let cache = Cache(storageEngine: ProbingStorageEngine(probe: probe), clock: clock)
         #expect(probe.loadCount == 0)
@@ -126,7 +126,7 @@ struct CacheExecutorTests {
         #expect(probe.loadCount == 1)
     }
 
-    @Test func concurrentCallsAreSerialized() async {
+    @Test func `concurrent calls are serialized`() async {
         let cache = Cache(storageEngine: MemoryStorageEngine<String, Int>(), clock: clock)
 
         await withTaskGroup(of: Void.self) { group in

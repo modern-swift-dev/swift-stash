@@ -38,7 +38,7 @@ struct EncryptedDiskStorageEngineTests {
 
     // MARK: - Round Trips
 
-    @Test func persistAndLoadEntries() {
+    @Test func `persist and load entries`() {
         let name = directories.make("TestEncryptedRoundTrip")
         let date = Date(timeIntervalSince1970: 1000)
         #expect(engine(name).persist(CacheEntry(key: "a", value: "one", creation: date, lastAccess: date, accessCount: 3)))
@@ -52,7 +52,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(entries.first?.accessCount == 3)
     }
 
-    @Test func loadMetadataAndValues() throws {
+    @Test func `load metadata and values`() throws {
         let name = directories.make("TestEncryptedLazyLoading")
         let date = Date(timeIntervalSince1970: 1000)
         let expiration = Date(timeIntervalSince1970: 2000)
@@ -73,7 +73,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(reopened.loadValue(for: "missing") == nil)
     }
 
-    @Test func persistMetadataUpdatesTheEntry() throws {
+    @Test func `persist metadata updates the entry`() throws {
         let name = directories.make("TestEncryptedPersistMetadata")
         let date = Date(timeIntervalSince1970: 1000)
         let entry = CacheEntry(key: "key", value: "value", creation: date, lastAccess: date)
@@ -89,7 +89,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(reloaded.value == "value")
     }
 
-    @Test func deleteRemovesEntries() throws {
+    @Test func `delete removes entries`() throws {
         let name = directories.make("TestEncryptedDelete")
         let engine = engine(name)
         let entry = CacheEntry(key: "a", value: "one")
@@ -104,7 +104,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(try entryFiles(in: name).count == 1)
     }
 
-    @Test func deleteBeforeLoadingRemovesTheEntry() {
+    @Test func `delete before loading removes the entry`() {
         let name = directories.make("TestEncryptedDeleteBeforeLoading")
         #expect(engine(name).persist(CacheEntry(key: "key", value: "value")))
 
@@ -113,7 +113,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(engine(name).load().isEmpty)
     }
 
-    @Test func clearRemovesAllEntries() throws {
+    @Test func `clear removes all entries`() throws {
         let name = directories.make("TestEncryptedClear")
         let engine = engine(name)
         #expect(engine.persist(CacheEntry(key: "a", value: "one")))
@@ -125,7 +125,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(try entryFiles(in: name).isEmpty)
     }
 
-    @Test func withoutOverwritingPreservesExistingValue() {
+    @Test func `without overwriting preserves existing value`() {
         let name = directories.make("TestEncryptedWithoutOverwriting")
         let engine = engine(name, options: [.withoutOverwriting])
 
@@ -134,7 +134,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(engine.load().first?.value == "old")
     }
 
-    @Test func equivalentUnicodeKeysShareOneFile() throws {
+    @Test func `equivalent unicode keys share one file`() throws {
         let name = directories.make("TestEncryptedUnicode")
         let engine = engine(name)
 
@@ -147,7 +147,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(self.engine(name).load().isEmpty)
     }
 
-    @Test func otherInitializersAcceptAnEncryptionKey() throws {
+    @Test func `other initializers accept an encryption key`() throws {
         enum Key: String, CacheKey {
             case known
         }
@@ -177,7 +177,7 @@ struct EncryptedDiskStorageEngineTests {
         let balance: Int
     }
 
-    @Test func encryptionWorksWithAJSONSerializer() throws {
+    @Test func `encryption works with a JSON serializer`() throws {
         let name = directories.make("TestEncryptedJSON")
         let account = Account(number: "FR7630006000011234567890189", balance: 4200)
         let engine = DiskStorageEngine(directory: name, serializer: JsonDiskStorageSerializer<Account>(), encryptionKey: encryptionKey)
@@ -202,7 +202,7 @@ struct EncryptedDiskStorageEngineTests {
         }
     }
 
-    @Test func encryptionWorksWithACustomSerializer() throws {
+    @Test func `encryption works with a custom serializer`() throws {
         let name = directories.make("TestEncryptedCustomSerializer")
         let value = Data((0 ..< 30000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
         let engine = DiskStorageEngine(directory: name, serializer: DataSerializer(), encryptionKey: encryptionKey)
@@ -216,7 +216,7 @@ struct EncryptedDiskStorageEngineTests {
 
     // MARK: - Secrecy
 
-    @Test func entryFilesRevealNoCacheKeyValueOrMetadata() throws {
+    @Test func `entry files reveal no cache key value or metadata`() throws {
         let name = directories.make("TestEncryptedSecrecy")
         let key = "account-FR7630006000011234567890189"
         let value = "balance: 4200 EUR"
@@ -241,7 +241,7 @@ struct EncryptedDiskStorageEngineTests {
         }
     }
 
-    @Test func entryFilesDependOnTheEncryptionKey() throws {
+    @Test func `entry files depend on the encryption key`() throws {
         let first = directories.make("TestEncryptedFirstEncryptionKey")
         let second = directories.make("TestEncryptedSecondEncryptionKey")
         let entry = CacheEntry(key: "key", value: "value", creation: Date(timeIntervalSince1970: 1000), lastAccess: Date(timeIntervalSince1970: 1000))
@@ -252,7 +252,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(try entryFiles(in: first).keys != entryFiles(in: second).keys)
     }
 
-    @Test func persistingTheSameEntryTwiceProducesDifferentCiphertext() throws {
+    @Test func `persisting the same entry twice produces different ciphertext`() throws {
         let name = directories.make("TestEncryptedNonces")
         let entry = CacheEntry(key: "key", value: "value", creation: Date(timeIntervalSince1970: 1000), lastAccess: Date(timeIntervalSince1970: 1000))
 
@@ -265,7 +265,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(first != second)
     }
 
-    @Test func cacheKeyLengthWithinABucketIsHidden() throws {
+    @Test func `cache key length within a bucket is hidden`() throws {
         let short = directories.make("TestEncryptedShortKey")
         let long = directories.make("TestEncryptedLongKey")
         let date = Date(timeIntervalSince1970: 1000)
@@ -278,7 +278,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(shortFile.count == longFile.count)
     }
 
-    @Test func longCacheKeysPersistAndLoad() {
+    @Test func `long cache keys persist and load`() {
         let name = directories.make("TestEncryptedLongKeys")
         let key = String(repeating: "k", count: 1000)
 
@@ -322,7 +322,7 @@ struct EncryptedDiskStorageEngineTests {
         return urls
     }
 
-    @Test(arguments: SealedRegion.allCases) func tamperedEntryFilesAreDeleted(region: SealedRegion) throws {
+    @Test(arguments: SealedRegion.allCases) func `tampered entry files are deleted`(region: SealedRegion) throws {
         let name = directories.make("TestEncryptedTampered")
         let urls = try persist(["a": "one", "b": "two"], in: name)
         let url = try #require(urls["a"])
@@ -335,7 +335,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(try entryFiles(in: name).keys.sorted() == [try #require(urls["b"]).lastPathComponent])
     }
 
-    @Test func tamperedSealedValuesAreNeverReturnedByLazyLoading() throws {
+    @Test func `tampered sealed values are never returned by lazy loading`() throws {
         let name = directories.make("TestEncryptedTamperedValue")
         let url = try #require(persist(["a": "one"], in: name)["a"])
         var data = try Data(contentsOf: url)
@@ -348,7 +348,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(try entryFiles(in: name).isEmpty)
     }
 
-    @Test func truncatedEncryptedEntryFilesAreDeleted() throws {
+    @Test func `truncated encrypted entry files are deleted`() throws {
         let name = directories.make("TestEncryptedTruncated")
         let url = try #require(persist(["a": "one"], in: name)["a"])
         try Data(Data(contentsOf: url).prefix(40)).write(to: url)
@@ -357,7 +357,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(try entryFiles(in: name).isEmpty)
     }
 
-    @Test(arguments: SealedRegion.allCases) func sealedRegionsMovedBetweenEntryFilesAreRejected(region: SealedRegion) throws {
+    @Test(arguments: SealedRegion.allCases) func `sealed regions moved between entry files are rejected`(region: SealedRegion) throws {
         let name = directories.make("TestEncryptedSwapped")
         let urls = try persist(["a": "one", "b": "two"], in: name)
         let a = try #require(urls["a"])
@@ -375,7 +375,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(try entryFiles(in: name).isEmpty)
     }
 
-    @Test func sealedRegionsSwappedBetweenRolesAreRejected() throws {
+    @Test func `sealed regions swapped between roles are rejected`() throws {
         let name = directories.make("TestEncryptedSwappedRoles")
         // A value that is also a valid entry header, so only role binding can reject the swap.
         let url = try #require(persist(["a": #"{"accessCount":0,"creation":1000,"key":"a","lastAccess":1000}"#], in: name)["a"])
@@ -386,7 +386,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(try entryFiles(in: name).isEmpty)
     }
 
-    @Test func entryFilesSealedWithAnotherEncryptionKeyAreDeletedOnScan() throws {
+    @Test func `entry files sealed with another encryption key are deleted on scan`() throws {
         let name = directories.make("TestEncryptedOtherEncryptionKey")
         let previous = SymmetricKey(size: .bits256)
         #expect(engine(name, encryptionKey: previous).persist(CacheEntry(key: "old", value: "value")))
@@ -397,7 +397,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(engine(name, encryptionKey: previous).load().isEmpty)
     }
 
-    @Test func plaintextEntryFilesAreDeletedRatherThanMigrated() throws {
+    @Test func `plaintext entry files are deleted rather than migrated`() throws {
         let name = directories.make("TestEncryptedPlaintext")
         let control = directories.make("TestEncryptedPlaintextControl")
         let legacy = Data(#"{"key":"legacy","creation":1000,"lastAccess":1001,"value":"dmFsdWU="}"#.utf8)
@@ -414,7 +414,7 @@ struct EncryptedDiskStorageEngineTests {
         #expect(plaintextEntries.map(\.key).sorted() == ["key", "legacy"])
     }
 
-    @Test func enginesWithoutAnEncryptionKeyDeleteEncryptedEntryFiles() throws {
+    @Test func `engines without an encryption key delete encrypted entry files`() throws {
         let name = directories.make("TestEncryptedWithoutEncryptionKey")
         #expect(engine(name).persist(CacheEntry(key: "key", value: "value")))
 
@@ -425,7 +425,7 @@ struct EncryptedDiskStorageEngineTests {
     // MARK: - Encryption Key Strength
 
     #if compiler(>=6.2) && (os(macOS) || os(Linux))
-        @Test func encryptionKeysShorterThan256BitsStopTheProcess() async {
+        @Test func `encryption keys shorter than 256 bits stop the process`() async {
             await #expect(processExitsWith: .failure) {
                 _ = DiskStorageEngine(
                     directory: "TestShortEncryptionKey",

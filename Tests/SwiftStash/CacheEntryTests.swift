@@ -4,7 +4,7 @@ import Testing
 
 struct CacheEntryTests {
 
-    @Test func initWithKeyAndValue() {
+    @Test func `init with key and value`() {
         let entry = CacheEntry(key: "testKey", value: "testValue")
 
         #expect(entry.key == "testKey")
@@ -12,7 +12,7 @@ struct CacheEntryTests {
         #expect(entry.accessCount == 0)
     }
 
-    @Test func initWithAllParameters() {
+    @Test func `init with all parameters`() {
         let creationDate = Date(timeIntervalSince1970: 1000)
         let lastAccessDate = Date(timeIntervalSince1970: 2000)
 
@@ -29,14 +29,14 @@ struct CacheEntryTests {
         #expect(entry.lastAccess == lastAccessDate)
     }
 
-    @Test func optionalPayloadRetainsItsDeclaredType() {
+    @Test func `optional payload retains its declared type`() {
         let empty = CacheEntry<String, String?>(key: "empty", value: nil)
         let populated = CacheEntry<String, String?>(key: "populated", value: "value")
         #expect(empty.value == nil)
         #expect(populated.value == "value")
     }
 
-    @Test func updateLastAccessIncrementsCount() {
+    @Test func `update last access increments count`() {
         var entry = CacheEntry(key: "testKey", value: "testValue")
 
         #expect(entry.accessCount == 0)
@@ -48,7 +48,7 @@ struct CacheEntryTests {
         #expect(entry.accessCount == 2)
     }
 
-    @Test func updateLastAccessUpdatesDate() {
+    @Test func `update last access updates date`() {
         var entry = CacheEntry(key: "testKey", value: "testValue")
         let accessDate = entry.lastAccess.addingTimeInterval(10)
 
@@ -58,7 +58,7 @@ struct CacheEntryTests {
         #expect(entry.creation < accessDate)
     }
 
-    @Test func initWithKeyAndValueUsesOneDateForCreationAndLastAccess() {
+    @Test func `init with key and value uses one date for creation and last access`() {
         let entry = CacheEntry(key: "testKey", value: "testValue")
 
         #expect(entry.creation == entry.lastAccess)

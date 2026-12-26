@@ -6,13 +6,13 @@ import Testing
 
     struct NetworkTimeClockTests {
 
-        @Test func usesTheSystemDateUntilSynchronized() {
+        @Test func `uses the system date until synchronized`() {
             let clock = NetworkTimeClock()
 
             #expect(abs(clock.now.timeIntervalSinceNow) < 1)
         }
 
-        @Test func advancesFromTheSynchronizedDate() async throws {
+        @Test func `advances from the synchronized date`() async throws {
             let clock = NetworkTimeClock()
             let synchronized = Date(timeIntervalSince1970: 1000)
 
@@ -26,7 +26,7 @@ import Testing
             #expect(second > first)
         }
 
-        @Test func readsWhileSynchronizingConcurrently() async {
+        @Test func `reads while synchronizing concurrently`() async {
             let clock = NetworkTimeClock()
 
             await withTaskGroup(of: Void.self) { group in
@@ -51,7 +51,7 @@ import Testing
 
 struct SharedNetworkTimeClockTests {
 
-    @Test func sharedClockFollowsRealTime() async throws {
+    @Test func `shared clock follows real time`() async throws {
         let before = NetworkTimeClock.shared.now
         try await Task.sleep(for: .milliseconds(10))
         #expect(NetworkTimeClock.shared.now > before)

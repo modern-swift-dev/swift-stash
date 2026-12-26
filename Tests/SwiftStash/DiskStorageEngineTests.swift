@@ -23,7 +23,7 @@ struct DiskStorageEngineTests {
         )
     }
 
-    @Test func persistAndLoadEntry() {
+    @Test func `persist and load entry`() {
         let dirName = directories.make("TestPersistLoad")
         let engine = createEngineWithDirectory(dirName)
 
@@ -39,7 +39,7 @@ struct DiskStorageEngineTests {
         engine.clear()
     }
 
-    @Test func initCreatesMissingDirectory() {
+    @Test func `init creates missing directory`() {
         let dirName = directories.make("TestCreatesDirectory")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(dirName)
         #expect(!FileManager.default.fileExists(atPath: directory.path))
@@ -53,7 +53,7 @@ struct DiskStorageEngineTests {
         #expect(engine.load().map(\.value) == ["testValue"])
     }
 
-    @Test func persistRecreatesARemovedDirectory() throws {
+    @Test func `persist recreates a removed directory`() throws {
         let dirName = directories.make("TestRemovedDirectory")
         let engine = DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer())
         #expect(engine.persist(CacheEntry(key: "before", value: "value")))
@@ -64,7 +64,7 @@ struct DiskStorageEngineTests {
         #expect(engine.load().map(\.key) == ["after"])
     }
 
-    @Test func cacheKeepsPersistingAfterItsDirectoryIsRemoved() async throws {
+    @Test func `cache keeps persisting after its directory is removed`() async throws {
         let dirName = directories.make("TestCacheRemovedDirectory")
         let cache = Cache(storageEngine: DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer()))
         await cache.add("value", for: "before")
@@ -76,12 +76,12 @@ struct DiskStorageEngineTests {
         #expect(DiskStorageEngine(directory: dirName, serializer: TextDiskStorageSerializer()).load().map(\.key) == ["after"])
     }
 
-    @Test func entryFileNamesAreTheLowercaseHexSHA256OfTheKey() {
+    @Test func `entry file names are the lowercase hex SHA-256 of the key`() {
         #expect("key".cacheEntryFileName == "2c70e12b7a0646f92279f427c7b38e7334d8e5389cff167a1dc30e73f826b683.cache_entry")
         #expect(entryFileName(digest: [0x00, 0x0F, 0xA0, 0xFF]) == "000fa0ff.cache_entry")
     }
 
-    @Test func entriesSurviveReloadingThroughASymbolicLink() throws {
+    @Test func `entries survive reloading through a symbolic link`() throws {
         let dirName = directories.make("TestSymbolicLink")
         let target = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftStashTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: target) }
@@ -97,7 +97,7 @@ struct DiskStorageEngineTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: target.path) == ["key".cacheEntryFileName])
     }
 
-    @Test func engineStoresEntriesInADirectoryAtAnyURL() throws {
+    @Test func `engine stores entries in a directory at any URL`() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("SwiftStashTests-\(UUID().uuidString)")
             .appendingPathComponent("nested")
@@ -112,7 +112,7 @@ struct DiskStorageEngineTests {
         #expect(reopened.load().map(\.value) == ["value"])
     }
 
-    @Test func engineAtAURLRecreatesItsRemovedDirectory() throws {
+    @Test func `engine at a URL recreates its removed directory`() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftStashTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let engine = DiskStorageEngine(directory: directory, keyType: String.self, serializer: TextDiskStorageSerializer())
@@ -123,7 +123,7 @@ struct DiskStorageEngineTests {
         #expect(engine.load().map(\.value) == ["value"])
     }
 
-    @Test func longKeysPersistAndLoad() {
+    @Test func `long keys persist and load`() {
         let dirName = directories.make("TestLongKeys")
         let engine = createEngineWithDirectory(dirName)
         let key = String(repeating: "k", count: 1000)
@@ -137,7 +137,7 @@ struct DiskStorageEngineTests {
         engine.clear()
     }
 
-    @Test func persistAndLoadPreserveAccessCount() {
+    @Test func `persist and load preserve access count`() {
         let dirName = directories.make("TestAccessCount")
         let engine = createEngineWithDirectory(dirName)
         let date = Date(timeIntervalSince1970: 1000)
@@ -166,7 +166,7 @@ struct DiskStorageEngineTests {
         return try Data(contentsOf: try #require(files.first))
     }
 
-    @Test func entryFilesStoreValuesUnencoded() throws {
+    @Test func `entry files store values unencoded`() throws {
         let name = directories.make("TestCompactFormat")
         let engine = DiskStorageEngine(directory: name, serializer: DataSerializer())
         let value = Data((0 ..< 30000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
@@ -180,7 +180,7 @@ struct DiskStorageEngineTests {
         #expect(engine.load().first?.value == value)
     }
 
-    @Test func entryFilesKeepTheirNameAndByteLayout() throws {
+    @Test func `entry files keep their name and byte layout`() throws {
         let name = directories.make("TestByteLayout")
         let engine = createEngineWithDirectory(name)
         let entry = CacheEntry(
@@ -204,7 +204,7 @@ struct DiskStorageEngineTests {
         #expect(try entryFile(in: name) == expected)
     }
 
-    @Test func legacyJSONEntriesAreRewrittenInTheCurrentFormat() throws {
+    @Test func `legacy JSON entries are rewritten in the current format`() throws {
         let name = directories.make("TestLegacyFormatMigration")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
         let engine = createEngineWithDirectory(name)
@@ -218,7 +218,7 @@ struct DiskStorageEngineTests {
         #expect(createEngineWithDirectory(name).load().first?.value == "value")
     }
 
-    @Test func truncatedEntryFilesAreRemoved() throws {
+    @Test func `truncated entry files are removed`() throws {
         let name = directories.make("TestTruncatedEntry")
         let engine = createEngineWithDirectory(name)
         #expect(engine.persist(CacheEntry(key: "key", value: "value")))
@@ -230,7 +230,7 @@ struct DiskStorageEngineTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
     }
 
-    @Test func deleteRemovesEntry() {
+    @Test func `delete removes entry`() {
         let dirName = directories.make("TestDelete")
         let engine = createEngineWithDirectory(dirName)
 
@@ -245,7 +245,7 @@ struct DiskStorageEngineTests {
         engine.clear()
     }
 
-    @Test func clearRemovesAllEntries() {
+    @Test func `clear removes all entries`() {
         let dirName = directories.make("TestClear")
         let engine = createEngineWithDirectory(dirName)
 
@@ -261,7 +261,7 @@ struct DiskStorageEngineTests {
         #expect(loadedEntries.isEmpty)
     }
 
-    @Test func clearKeepsFilesItDoesNotOwn() throws {
+    @Test func `clear keeps files it does not own`() throws {
         let dirName = directories.make("TestClearKeepsOtherFiles")
         let engine = createEngineWithDirectory(dirName)
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(dirName)
@@ -275,15 +275,15 @@ struct DiskStorageEngineTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["notes.txt"])
     }
 
-    @Test func cacheDirectoryOwnerPrefersBundleIdentifier() {
+    @Test func `cache directory owner prefers bundle identifier`() {
         #expect(URL.cacheDirectoryOwner(bundleIdentifier: "com.example.app", processName: "tool") == "com.example.app")
     }
 
-    @Test func cacheDirectoryOwnerFallsBackToProcessName() {
+    @Test func `cache directory owner falls back to process name`() {
         #expect(URL.cacheDirectoryOwner(bundleIdentifier: nil, processName: "tool") == "tool")
     }
 
-    @Test func loadHandlesCorruptedFiles() throws {
+    @Test func `load handles corrupted files`() throws {
         let dirName = directories.make("TestLoadCorrupted")
         let engine = createEngineWithDirectory(dirName)
 
@@ -305,7 +305,7 @@ struct DiskStorageEngineTests {
         engine.clear()
     }
 
-    @Test func entryFilesThatFailToReadAreKept() throws {
+    @Test func `entry files that fail to read are kept`() throws {
         let name = directories.make("TestReadFailure")
         #expect(createEngineWithDirectory(name).persist(CacheEntry(key: "key", value: "value")))
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
@@ -326,7 +326,7 @@ struct DiskStorageEngineTests {
         #expect(engine.loadValue(for: "key") == "value")
     }
 
-    @Test func entriesWithAnInfiniteLifetimeArePersisted() async {
+    @Test func `entries with an infinite lifetime are persisted`() async {
         let name = directories.make("TestInfiniteLifetime")
         let cache = Cache(policy: .fifo(threshold: .infinity), storageEngine: createEngineWithDirectory(name))
 
@@ -336,7 +336,7 @@ struct DiskStorageEngineTests {
         #expect(createEngineWithDirectory(name).load().map(\.key).sorted() == ["a", "b"])
     }
 
-    @Test func loggedErrorsDoNotRevealStoredData() {
+    @Test func `logged errors do not reveal stored data`() {
         do {
             _ = try JSONDecoder().decode([String: Int].self, from: Data(#"{"account-1234":"secret"}"#.utf8))
             Issue.record("Decoding should fail")
@@ -346,7 +346,7 @@ struct DiskStorageEngineTests {
         #expect(redactedDescription(of: CocoaError(.fileReadNoPermission)) == "CocoaError 257")
     }
 
-    @Test func loadEmptyDirectory() {
+    @Test func `load empty directory`() {
         let dirName = directories.make("TestLoadEmpty")
         let engine = createEngineWithDirectory(dirName)
 
@@ -355,7 +355,7 @@ struct DiskStorageEngineTests {
         #expect(loadedEntries.isEmpty)
     }
 
-    @Test func persistMultipleEntriesAndLoad() {
+    @Test func `persist multiple entries and load`() {
         let dirName = directories.make("TestPersistMultiple")
         let engine = createEngineWithDirectory(dirName)
 
@@ -376,7 +376,7 @@ struct DiskStorageEngineTests {
         engine.clear()
     }
 
-    @Test func persistAndLoadEnumKey() {
+    @Test func `persist and load enum key`() {
         let dirName = directories.make("TestEnumKey")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(dirName)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -396,7 +396,7 @@ struct DiskStorageEngineTests {
         engine.clear()
     }
 
-    @Test func typedKeyEnginesAcceptWritingOptions() {
+    @Test func `typed key engines accept writing options`() {
         let dirName = directories.make("TestTypedKeyOptions")
         let engine = DiskStorageEngine(
             directory: dirName,
@@ -410,7 +410,7 @@ struct DiskStorageEngineTests {
         #expect(engine.load().map(\.value) == ["old"])
     }
 
-    @Test func stringAndEnumKeysUseTheSameDiskRepresentation() {
+    @Test func `string and enum keys use the same disk representation`() {
         let dirName = directories.make("TestCompatibleKey")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(dirName)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -436,7 +436,7 @@ struct DiskStorageEngineTests {
         enumEngine.clear()
     }
 
-    @Test func loadRemovesEntryWithUnknownEnumKey() {
+    @Test func `load removes entry with unknown enum key`() {
         let dirName = directories.make("TestUnknownEnumKey")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(dirName)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -496,7 +496,7 @@ struct DiskStorageEngineTests {
         try encoder.encode(entry).write(to: directory.appendingPathComponent(fileName ?? filename + ".cache_entry"))
     }
 
-    @Test func equivalentUnicodeKeysShareOneFileAndStayDeleted() throws {
+    @Test func `equivalent unicode keys share one file and stay deleted`() throws {
         let name = directories.make("TestUnicode")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
         let engine = createEngineWithDirectory(name)
@@ -512,7 +512,7 @@ struct DiskStorageEngineTests {
         #expect(createEngineWithDirectory(name).load().isEmpty)
     }
 
-    @Test(arguments: [false, true]) func legacyDuplicatesMigrateTheNewestEntry(useLastAccess: Bool) throws {
+    @Test(arguments: [false, true]) func `legacy duplicates migrate the newest entry`(useLastAccess: Bool) throws {
         let name = directories.make("TestLegacyUnicode")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
         let engine = createEngineWithDirectory(name)
@@ -531,7 +531,7 @@ struct DiskStorageEngineTests {
         #expect(createEngineWithDirectory(name).load().isEmpty)
     }
 
-    @Test(arguments: [false, true]) func legacyEntriesSupportMutationBeforeLoading(overwrite: Bool) throws {
+    @Test(arguments: [false, true]) func `legacy entries support mutation before loading`(overwrite: Bool) throws {
         let name = directories.make("TestLegacyMutation")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -546,7 +546,7 @@ struct DiskStorageEngineTests {
         #expect(createEngineWithDirectory(name).load().isEmpty)
     }
 
-    @Test func failedMigrationRetainsSourcesAndDeleteRemovesAllAliases() throws {
+    @Test func `failed migration retains sources and delete removes all aliases`() throws {
         let name = directories.make("TestFailedMigration")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -567,7 +567,7 @@ struct DiskStorageEngineTests {
         #expect(createEngineWithDirectory(name).load().isEmpty)
     }
 
-    @Test func legacyISO8601TimestampsRemainReadable() throws {
+    @Test func `legacy ISO 8601 timestamps remain readable`() throws {
         let name = directories.make("TestLegacyTimestamp")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
         let engine = createEngineWithDirectory(name)
@@ -582,7 +582,7 @@ struct DiskStorageEngineTests {
         #expect(entry.expiration == nil)
     }
 
-    @Test func fractionalTimestampsSurviveReload() async throws {
+    @Test func `fractional timestamps survive reload`() async throws {
         let name = directories.make("TestFractionalTimestamp")
         let engine = createEngineWithDirectory(name)
         let creation = Date(timeIntervalSince1970: 1000.875)
@@ -598,7 +598,7 @@ struct DiskStorageEngineTests {
         #expect(await cache.count == 1)
     }
 
-    @Test func withoutOverwritingPreservesExistingValue() throws {
+    @Test func `without overwriting preserves existing value`() throws {
         let name = directories.make("TestWritingOptions")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -610,7 +610,7 @@ struct DiskStorageEngineTests {
         #expect(engine.load().first?.value == "old")
     }
 
-    @Test func unsupportedStringEncodingReportsPersistenceFailure() throws {
+    @Test func `unsupported string encoding reports persistence failure`() throws {
         let name = directories.make("TestEncodingFailure")
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

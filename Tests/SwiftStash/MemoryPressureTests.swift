@@ -7,7 +7,7 @@ import Testing
     struct MemoryPressureTests {
         private let directories = TestDirectories()
 
-        @Test func cachesThatLoadValuesOnDemandObserveMemoryPressure() async {
+        @Test func `caches that load values on demand observe memory pressure`() async {
             let cache = Cache(storageEngine: DiskStorageEngine(directory: directories.make("TestMemoryPressure"), serializer: TextDiskStorageSerializer()))
             #expect(await cache.observesMemoryPressure == false)
 
@@ -16,7 +16,7 @@ import Testing
             #expect(await cache.observesMemoryPressure)
         }
 
-        @Test func memoryOnlyCachesDoNotObserveMemoryPressure() async {
+        @Test func `memory only caches do not observe memory pressure`() async {
             let cache = Cache(storageEngine: MemoryStorageEngine<String, String>())
 
             _ = await cache.count
@@ -24,7 +24,7 @@ import Testing
             #expect(await cache.observesMemoryPressure == false)
         }
 
-        @Test func observingMemoryPressureDoesNotRetainTheCache() async {
+        @Test func `observing memory pressure does not retain the cache`() async {
             weak var released: Cache<DiskStorageEngine<String, String, TextDiskStorageSerializer>>?
             do {
                 let cache = Cache(storageEngine: DiskStorageEngine(directory: directories.make("TestMemoryPressureRelease"), serializer: TextDiskStorageSerializer()))

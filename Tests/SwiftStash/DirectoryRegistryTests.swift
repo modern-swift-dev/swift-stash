@@ -25,14 +25,14 @@ struct DirectoryRegistryTests {
         )
     }
 
-    @Test func sameConfigurationSharesADirectory() {
+    @Test func `same configuration shares a directory`() {
         let registry = DirectoryRegistry()
 
         #expect(registry.claim("/cache", for: configuration()))
         #expect(registry.claim("/cache", for: configuration()))
     }
 
-    @Test func otherConfigurationIsRefusedWhileTheDirectoryIsInUse() {
+    @Test func `other configuration is refused while the directory is in use`() {
         let registry = DirectoryRegistry()
 
         #expect(registry.claim("/cache", for: configuration()))
@@ -41,7 +41,7 @@ struct DirectoryRegistryTests {
         #expect(registry.claim("/other", for: configuration(OtherKey.self)))
     }
 
-    @Test func directoryIsFreeOnceEveryClaimIsReleased() {
+    @Test func `directory is free once every claim is released`() {
         let registry = DirectoryRegistry()
         #expect(registry.claim("/cache", for: configuration()))
         #expect(registry.claim("/cache", for: configuration()))
@@ -53,7 +53,7 @@ struct DirectoryRegistryTests {
         #expect(registry.claim("/cache", for: configuration(OtherKey.self)))
     }
 
-    @Test func releasedEngineFreesItsDirectory() {
+    @Test func `released engine frees its directory`() {
         let name = directories.make("RegistryRelease")
         do {
             let engine = DiskStorageEngine(directory: name, serializer: TextDiskStorageSerializer())
@@ -68,7 +68,7 @@ struct DirectoryRegistryTests {
         #expect(encrypted.load().isEmpty)
     }
 
-    @Test func enginesWithEncryptionKeysHaveDifferentConfigurations() {
+    @Test func `engines with encryption keys have different configurations`() {
         let plain = EntryFileFormat(encryptionKey: nil).fileName(for: "")
         let first = EntryFileFormat(encryptionKey: SymmetricKey(size: .bits256)).fileName(for: "")
         let second = EntryFileFormat(encryptionKey: SymmetricKey(size: .bits256)).fileName(for: "")
