@@ -124,6 +124,124 @@ struct UnopenableEntryFileTests {
         #expect(self.engine(name).load().map(\.value) == ["new"])
     }
 
+    /// Writes an entry file as earlier releases did, with a name that doesn't depend on its key's current file name.
+    private func writeLegacyEntry(key: String, value: String, in name: String) throws -> URL {
+        let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("legacy-\(key).cache_entry")
+        let json = #"{"key":"\#(key)","creation":1000,"lastAccess":1000,"value":"\#(Data(value.utf8).base64EncodedString())"}"#
+        try Data(json.utf8).write(to: file)
+        return file
+    }
+
+    @Test(arguments: [false, true]) func `a legacy file that could not be opened does not outlive its key`(replacing: Bool) async throws {
+        let name = directories.make("TestUnopenableLegacy")
+        let file = try writeLegacyEntry(key: "a", value: "old", in: name)
+        let other = try writeLegacyEntry(key: "b", value: "other", in: name)
+        try setLocked(true, file: file)
+        try setLocked(true, file: other)
+        let cache = Cache(storageEngine: engine(name), clock: clock)
+        #expect(await cache.isEmpty)
+        try setLocked(false, file: file)
+        try setLocked(false, file: other)
+
+        if replacing {
+            await cache.add("new", for: "a")
+        } else {
+            await cache.remove("a")
+        }
+
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        let reloaded = Cache(storageEngine: engine(name), clock: clock)
+        #expect(await reloaded["a"] == (replacing ? "new" : nil))
+        #expect(await reloaded["b"] == "other")
+    }
+
+    @Test func `a legacy file that cannot be opened is removed after its key once it can be`() async throws {
+        let name = directories.make("TestUnopenableLegacyLater")
+        let file = try writeLegacyEntry(key: "a", value: "old", in: name)
+        try setLocked(true, file: file)
+        let cache = Cache(storageEngine: engine(name), clock: clock)
+        await cache.remove("a")
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        try setLocked(false, file: file)
+
+        await cache.add("value", for: "b")
+
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test(arguments: [false, true]) func `a key added over its unopenable entry file is kept`(encrypted: Bool) async throws {
+        let name = directories.make("TestUnopenableReplacement")
+        let file = try persist(key: "a", value: "old", in: name, encrypted: encrypted)
+        try setLocked(true, file: file)
+        let cache = Cache(storageEngine: engine(name, encrypted: encrypted), clock: clock)
+
+        await cache.add("new", for: "a")
+        await cache.add("other", for: "b")
+        await cache.remove("b")
+
+        #expect(await Cache(storageEngine: engine(name, encrypted: encrypted), clock: clock)["a"] == "new")
+    }
+
+    @Test(arguments: [false, true]) func `a file that could not be deleted is deleted with its key's next removal`(replacing: Bool) throws {
+        let name = directories.make("TestUndeletable")
+        let date = Date(timeIntervalSince1970: 1000)
+        let file = try writeLegacyEntry(key: "a", value: "old", in: name)
+        let directory = file.deletingLastPathComponent()
+        let engine = engine(name)
+        // Without write permission, the directory's files can't be migrated or deleted.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        #expect(engine.loadMetadata()?.map(\.key) == ["a"])
+        engine.delete(forKey: "a")
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+
+        if replacing {
+            #expect(engine.persist(CacheEntry(key: "a", value: "new", creation: date, lastAccess: date)))
+        } else {
+            engine.delete(forKey: "a")
+        }
+
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func `a file that stays unreadable does not keep the others from being removed`() throws {
+        let name = directories.make("TestUnopenableOthers")
+        let files = try ["a", "b", "c", "d"].map { try writeLegacyEntry(key: $0, value: "old", in: name) }
+        for file in files {
+            try setLocked(true, file: file)
+        }
+        let engine = engine(name)
+        #expect(engine.loadMetadata()?.isEmpty == true)
+        for file in files.dropFirst() {
+            try setLocked(false, file: file)
+        }
+
+        for key in ["b", "c", "d", "b"] {
+            engine.delete(forKey: key)
+        }
+
+        #expect(files.map { FileManager.default.fileExists(atPath: $0.path) } == [true, false, false, false])
+    }
+
+    @Test func `clearing a directory that cannot be listed removes the files the engine knows`() throws {
+        let name = directories.make("TestUnlistableClear")
+        let known = try writeLegacyEntry(key: "a", value: "one", in: name)
+        let unread = try writeLegacyEntry(key: "b", value: "two", in: name)
+        try setLocked(true, file: unread)
+        let directory = known.deletingLastPathComponent()
+        let engine = engine(name)
+        #expect(engine.loadMetadata()?.map(\.key) == ["a"])
+        // The directory's files can be deleted, but not listed.
+        try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: directory.path)
+
+        engine.clear()
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+    }
+
     @Test func `entry files that cannot be opened can still be removed`() throws {
         let name = directories.make("TestUnopenableRemoval")
         let first = try persist(key: "a", value: "one", in: name)

@@ -124,7 +124,11 @@ resourceValues.isExcludedFromBackup = true
 try directory.setResourceValues(resourceValues)
 ```
 
+Set it again whenever the directory has been recreated, such as at each launch, since a new directory doesn't keep the setting.
+
 Use one live cache per directory, and share that cache where you need its entries. A cache doesn't notice changes another cache makes to its directory, so two caches using one directory can lose each other's new entries, return outdated values, or bring back removed entries. Creating an engine for a directory that a live engine with another key type, value type, serializer type, or encryption key uses stops the process. The engine doesn't detect the other cases, including serializers of the same type with different settings, such as two text encodings, which delete or misread each other's entries.
+
+A cache lists its directory once, when it's first used. If the directory can't be listed, the cache starts without the stored entries, and doesn't see them until you create a new cache. The engine logs that failure, and failures to delete entry files, without revealing cache keys or values.
 
 Disk writes report failure by returning `false` from the storage engine; cache mutation APIs do not throw when persistence fails. The cache then keeps the value in memory only, and deletes the value it replaces from storage.
 

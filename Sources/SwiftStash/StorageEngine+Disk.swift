@@ -57,8 +57,16 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     /// The Serializer type
     private let serializer: Serializer
 
-    /// Files discovered during loading, including legacy spellings of equivalent keys.
+    /// The files known to hold each key's entries, including legacy spellings of equivalent keys
+    /// and files that couldn't be deleted.
     private var entryFiles: [KeyType: Set<URL>] = [:]
+
+    /// Entry files that couldn't be read, so their keys are unknown, with the next one to try again
+    /// last. One with a legacy name can hold an entry for any key.
+    private var unreadFiles: [URL] = []
+
+    /// The keys removed or replaced while ``unreadFiles`` wasn't empty, whose entries in those files are outdated
+    private var outdatedKeys: Set<KeyType> = []
 
     /// The file holding each key's newest entry, which isn't the canonical file only when migrating it failed.
     private var currentFiles: [KeyType: URL] = [:]
@@ -162,7 +170,8 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     ///
     /// Use this initializer to keep entries outside the app cache directory, for example in
     /// Application Support, where the system doesn't purge them, or in an app group container.
-    /// Device backups include such directories unless you set `isExcludedFromBackup` on them.
+    /// Device backups include such directories unless you set `isExcludedFromBackup` on them. Set
+    /// it again after the directory is recreated, since a new directory doesn't keep the setting.
     /// The directory is created if it doesn't already exist. The engine doesn't coordinate with
     /// other processes, so don't let an app and its extensions use one directory at the same time.
     ///
@@ -212,8 +221,9 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     ///
     /// Files that cannot be decrypted, decoded, or deserialized are removed on a best-effort
     /// basis. Files that cannot be read, such as protected files while the device is locked,
-    /// are skipped and left in place. If the directory cannot be enumerated, this method
-    /// returns an empty array.
+    /// are skipped and left in place. If the directory cannot be listed, this method
+    /// logs the error and returns an empty array. A cache loads its entries only once, so it
+    /// then doesn't see the stored entries until a new cache is created.
     /// Equivalent keys are merged by newest creation date, then last-access date.
     /// Legacy filenames and files in the JSON format of earlier releases are migrated when
     /// writing succeeds; failed migrations retain their source files.
@@ -275,7 +285,7 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
 
     /// Removes the file associated with an entry's key.
     ///
-    /// Failures to remove the file are ignored.
+    /// A file that can't be removed is handled as in ``delete(forKey:)``.
     ///
     /// - Parameter entry: The entry whose key identifies the file to remove.
     public func delete(_ entry: CacheEntry<KeyType, StoredType>) {
@@ -284,19 +294,20 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
 
     /// Removes the files associated with a key.
     ///
-    /// Failures to remove the files are ignored.
+    /// Failures to remove the files are logged, and removing them is tried again the next time the
+    /// key is removed or replaced. A file with a legacy name that couldn't be read when the entries were
+    /// loaded is also removed once it can be read, when this or another key is next removed or added.
     ///
     /// - Parameter key: The key whose files to remove.
     public func delete(forKey key: KeyType) {
         if !hasLoaded {
             _ = scan()
         }
-        let url = entryFileURL(for: key)
-        let files = (entryFiles.removeValue(forKey: key) ?? []).union([url])
+        let files = (entryFiles[key] ?? []).union([entryFileURL(for: key)])
         currentFiles.removeValue(forKey: key)
-        for file in files {
-            try? FileManager.default.removeItem(at: file)
-        }
+        let remaining = files.filter { !removeFile(at: $0) }
+        entryFiles[key] = remaining.isEmpty ? nil : remaining
+        removeOutdatedFiles(replacedBy: key)
     }
 
     /// Serializes and writes an entry to the storage directory.
@@ -317,6 +328,7 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
             try write(diskData, to: url)
             currentFiles[entry.key] = url
             removeLegacyFiles(for: entry.key, keeping: url)
+            removeOutdatedFiles(replacedBy: entry.key)
             return true
         } catch {
             log(error)
@@ -365,17 +377,81 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     /// Removes every entry file in the storage directory, and temporary files left by writes
     /// that were interrupted, such as when the process was stopped.
     ///
-    /// Other directory contents are left in place. Failures to enumerate the directory or remove individual files
-    /// are ignored.
+    /// Other directory contents are left in place. Failures to list the directory or remove individual files
+    /// are logged.
     public func clear() {
-        entryFiles.removeAll()
         currentFiles.removeAll()
-        guard let fileNames = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else {
+        let files = fileNames().filter(isEntryFileOrTemporaryFileName).map { directory.appendingPathComponent($0) }
+        // The files already known can be removed even when the directory can't be listed.
+        let knownFiles = entryFiles.values.reduce(into: Set(unreadFiles)) { $0.formUnion($1) }
+        let remaining = knownFiles.union(files).filter { !removeFile(at: $0) }
+        entryFiles = entryFiles.mapValues { $0.intersection(remaining) }.filter { !$0.value.isEmpty }
+        unreadFiles.removeAll { !remaining.contains($0) }
+    }
+
+    /// The names of the files in the storage directory, or none when it can't be listed.
+    ///
+    /// Listing by name keeps file URLs comparable with ``entryFileURL(for:)``. Listing URLs can
+    /// resolve symbolic links in the directory's path, such as /var to /private/var, and the
+    /// canonical file would then look like a legacy alias of itself and be deleted.
+    private func fileNames() -> [String] {
+        do {
+            return try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        } catch {
+            log(error)
+            return []
+        }
+    }
+
+    /// Removes a file, logging a failure.
+    ///
+    /// - Returns: Whether the file no longer exists.
+    private func removeFile(at url: URL) -> Bool {
+        do {
+            try FileManager.default.removeItem(at: url)
+            return true
+        } catch {
+            if (error as? CocoaError)?.code == .fileNoSuchFile {
+                return true
+            }
+            log(error)
+            return false
+        }
+    }
+
+    /// Reads the headers of the files that couldn't be read before, and removes the files whose keys
+    /// have been removed or replaced since.
+    ///
+    /// This stops at the first file that still can't be read, since the others usually can't either,
+    /// as while the device is locked. The next call starts with another file.
+    private func removeOutdatedFiles(replacedBy key: KeyType) {
+        guard !unreadFiles.isEmpty else {
             return
         }
-        for fileName in fileNames where isEntryFileOrTemporaryFileName(fileName) {
-            try? FileManager.default.removeItem(at: directory.appendingPathComponent(fileName))
+        outdatedKeys.insert(key)
+        while let file = unreadFiles.popLast() {
+            let header: EntryHeader
+            do {
+                header = try format.readHeader(of: file).header
+            } catch {
+                if isDamaged(error) {
+                    _ = removeFile(at: file)
+                } else if (error as? CocoaError)?.code != .fileReadNoSuchFile {
+                    // Still unreadable files were logged when the engine loaded its entries.
+                    unreadFiles.insert(file, at: 0)
+                    return
+                }
+                continue
+            }
+            // A file written since then holds its key's current entry.
+            guard let fileKey = KeyType(stringValue: header.key), currentFiles[fileKey] != file else {
+                continue
+            }
+            if !outdatedKeys.contains(fileKey) || !removeFile(at: file) {
+                entryFiles[fileKey, default: []].insert(file)
+            }
         }
+        outdatedKeys.removeAll()
     }
 
     /// Writes an entry file, first recreating the storage directory if it has been removed, as
@@ -427,12 +503,8 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
 
     private func removeLegacyFiles(for key: KeyType, keeping url: URL) {
         var remaining: Set<URL> = [url]
-        for file in entryFiles[key] ?? [] where file != url {
-            do {
-                try FileManager.default.removeItem(at: file)
-            } catch {
-                remaining.insert(file)
-            }
+        for file in entryFiles[key] ?? [] where file != url && !removeFile(at: file) {
+            remaining.insert(file)
         }
         entryFiles[key] = remaining
     }
@@ -444,18 +516,16 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
         hasLoaded = true
         entryFiles.removeAll()
         currentFiles.removeAll()
+        unreadFiles.removeAll()
+        outdatedKeys.removeAll()
         var newest: [KeyType: ScannedFile] = [:]
-        var unreadFiles: Set<URL> = []
-        // Listing by name keeps file URLs comparable with `entryFileURL(for:)`. Listing URLs can
-        // resolve symbolic links in the directory's path, such as /var to /private/var, and the
-        // canonical file would then look like a legacy alias of itself and be deleted.
-        let fileNames = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        let fileURLs = fileNames.sorted().map { directory.appendingPathComponent($0) }
+        var unreadable: Set<URL> = []
+        let fileURLs = fileNames().sorted().map { directory.appendingPathComponent($0) }
         for fileURL in fileURLs where fileURL.pathExtension == entryFileExtension {
             do {
                 let scanned = try format.readHeader(of: fileURL)
                 guard let key = KeyType(stringValue: scanned.header.key) else {
-                    try? FileManager.default.removeItem(at: fileURL)
+                    _ = removeFile(at: fileURL)
                     continue
                 }
                 entryFiles[key, default: []].insert(fileURL)
@@ -468,19 +538,20 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
             } catch {
                 log(error)
                 if isDamaged(error) {
-                    try? FileManager.default.removeItem(at: fileURL)
+                    _ = removeFile(at: fileURL)
                 } else {
-                    unreadFiles.insert(fileURL)
+                    unreadable.insert(fileURL)
                 }
             }
         }
+        unreadFiles = Array(unreadable)
         var headers: [KeyType: EntryHeader] = [:]
         for (key, scanned) in newest {
             headers[key] = scanned.header
             currentFiles[key] = scanned.url
             let url = entryFileURL(for: key)
             // An entry file that can't be read may be newer, so don't migrate over it.
-            guard entryFiles[key] != Set([url]) || scanned.isLegacyFormat, !unreadFiles.contains(url) else {
+            guard entryFiles[key] != Set([url]) || scanned.isLegacyFormat, !unreadable.contains(url) else {
                 continue
             }
             do {
