@@ -10,6 +10,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Fixed
 
+- After a cache's clock moved back, as when a device date set ahead was corrected, a full FIFO or LRU cache evicted every new entry, and entries dated ahead outlived their lifetimes. The cache now removes entries dated more than a minute ahead of its clock, and keeps its order through smaller corrections.
 - The README and guides told package authors to add `"SwiftStash"` to their target's dependencies, which Swift Package Manager doesn't resolve. They now show `.product(name: "SwiftStash", package: "swift-stash")`.
 - The documentation said the cache removes expired entries after every addition. It removes them only when an addition exceeds the cache's maximum count or cost limit.
 - A custom serializer in a target that isolates code to the main actor by default, as Xcode's app template does, crashed or ran with a data race when the cache called it. The compiler now leaves a serializer that conforms in its type's declaration nonisolated, without changes to its code.

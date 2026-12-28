@@ -386,7 +386,7 @@ struct LazyLoadingTests {
     @Test func `encrypted values that cannot be decrypted are removed when read`() async throws {
         let directory = await storeEntries(["a": "one"], encryptionKey: encryptionKey)
         let url = try onlyEntryFile(in: directory)
-        #expect(encryptedEngine(directory).persist(CacheEntry(key: "b", value: "two")))
+        #expect(encryptedEngine(directory).persist(CacheEntry(key: "b", value: "two", creation: clock.now, lastAccess: clock.now)))
         let cache = reopen(directory, serializer: CountingSerializer(), encryptionKey: encryptionKey)
         #expect(await cache.count == 2)
         var data = try Data(contentsOf: url)

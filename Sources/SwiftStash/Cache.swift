@@ -100,6 +100,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// The clock used to timestamp entries and find expired ones
     private let clock: any CacheClock
 
+    /// The latest date the cache has used, which is never earlier than the dates of its entries
+    private var latestDate = Date.distantPast
+
     /// The maximum number of entries kept after each addition, if any
     private let maxCount: Int?
 
@@ -158,6 +161,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///   - policy: The policy used by ``evictExpired()`` and ``evictUntil(maxCount:)``. Defaults to LRU with a 300-second threshold.
     ///   - storageEngine: The storage engine that loads and persists cache entries.
     ///   - clock: The clock used to timestamp entries and find expired ones. Defaults to ``SystemClock``.
+    ///     See ``CacheClock`` for what happens when its time moves back.
     ///   - maxCount: The maximum number of entries to keep. When an addition leaves the cache with
     ///     more entries, it calls ``evictUntil(maxCount:)`` with this value. Pass `nil`, the default,
     ///     to keep any number of entries. Entries loaded from storage aren't evicted until the next addition.
@@ -218,6 +222,58 @@ public actor Cache<StorageEngineType: StorageEngine> {
         }
         slots = loaded
         loadedTotalCost = recomputedTotalCost()
+        latestDate = loaded.values.reduce(.distantPast) { max($0, newestDate(of: $1.metadata)) }
+    }
+
+    /// How far the clock can move back without the cache dropping the entries dated ahead of it,
+    /// so small corrections, as when network time synchronizes, keep fresh entries.
+    private static var clockTolerance: TimeInterval { 60 }
+
+    /// Advances the cache's date to the clock's, and returns the date for the current operation.
+    ///
+    /// When the clock moves back by up to ``clockTolerance``, the date keeps increasing slightly
+    /// until the clock catches up, so new entries and reads still rank after earlier ones. When it moves
+    /// back further, the entries dated beyond the tolerance are removed, since they would outlive
+    /// their lifetimes and be preferred to every new entry.
+    private func advanceDate() -> Date {
+        let now = clock.now
+        guard now < latestDate else {
+            latestDate = now
+            return now
+        }
+        let latestAllowed = now.addingTimeInterval(Self.clockTolerance)
+        if latestDate > latestAllowed {
+            latestDate = now
+            for metadata in slots.values.map(\.metadata) {
+                let date = newestDate(of: metadata)
+                if date > latestAllowed {
+                    remove(metadata.key)
+                } else {
+                    latestDate = max(latestDate, date)
+                }
+            }
+        }
+        if latestDate > now {
+            // Dates have a resolution of about a quarter of a microsecond on disk.
+            latestDate = min(latestDate.addingTimeInterval(0.000_001), latestAllowed)
+        }
+        return latestDate
+    }
+
+    /// The latest of an entry's dates that the eviction policy or the entry's lifetime depends on.
+    private func newestDate(of metadata: CacheEntryMetadata<KeyType>) -> Date {
+        max(metadata.creation, orderingDate(of: metadata))
+    }
+
+    /// The date the eviction policy orders an entry by.
+    private func orderingDate(of metadata: CacheEntryMetadata<KeyType>) -> Date {
+        switch policy {
+            case .fifo,
+                 .lifo:
+                metadata.creation
+            case .lru:
+                metadata.lastAccess
+        }
     }
 
     /// Calls ``unloadValues()`` whenever the system reports memory pressure, on Apple platforms.
@@ -298,7 +354,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// - Returns: The matching cache entry, or `nil` when the key is not present or the entry has expired.
     public func entry(for key: KeyType) -> CacheEntry<KeyType, CacheType>? {
         loadIfNeeded()
-        return access(key, at: clock.now)
+        return access(key, at: advanceDate())
     }
 
     /// Returns whether the cache holds an unexpired entry for a key.
@@ -310,10 +366,11 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// - Returns: `true` when the cache holds an unexpired entry for `key`; otherwise, `false`.
     public func contains(_ key: KeyType) -> Bool {
         loadIfNeeded()
+        let now = advanceDate()
         guard let slot = slots[key] else {
             return false
         }
-        return !isExpired(slot.metadata, at: clock.now)
+        return !isExpired(slot.metadata, at: now)
     }
 
     /// Releases the values held in memory that the storage engine can load again on demand.
@@ -404,13 +461,13 @@ public actor Cache<StorageEngineType: StorageEngine> {
         if let expiration = entry.expiration, expiration <= now {
             return true
         }
-        return switch policy {
+        let threshold = switch policy {
             case let .fifo(threshold),
-                 let .lifo(threshold):
-                entry.creation <= Date(timeInterval: -threshold, since: now)
-            case let .lru(threshold):
-                entry.lastAccess <= Date(timeInterval: -threshold, since: now)
+                 let .lifo(threshold),
+                 let .lru(threshold):
+                threshold
         }
+        return orderingDate(of: entry) <= Date(timeInterval: -threshold, since: now)
     }
 
     /// Adds multiple values to the cache using their corresponding keys.
@@ -425,7 +482,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
     public func add(_ values: [(KeyType, CacheType)], expiresAfter lifetime: TimeInterval? = nil) {
         loadIfNeeded()
-        let creation = clock.now
+        let creation = advanceDate()
         let expiration = Self.expiration(after: lifetime, from: creation)
         var added: [KeyType: CacheEntry<KeyType, CacheType>] = [:]
         for value in values {
@@ -471,7 +528,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         expiresAfter lifetime: TimeInterval? = nil
     ) -> CacheEntry<KeyType, CacheType> {
         loadIfNeeded()
-        let now = clock.now
+        let now = advanceDate()
         let entry = CacheEntry(
             key: key,
             value: value,
@@ -622,7 +679,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// - Returns: The cached value, or `nil` if the key is not present.
     public subscript(key: KeyType) -> CacheType? {
         loadIfNeeded()
-        return access(key, at: clock.now)?.value
+        return access(key, at: advanceDate())?.value
     }
 
     /// Removes all entries from the cache and clears its storage engine.
@@ -640,7 +697,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// FIFO and LIFO policies compare the creation date; LRU compares the last-access date.
     public func evictExpired() {
         loadIfNeeded()
-        let now = clock.now
+        let now = advanceDate()
         let expiredKeys = slots.values.compactMap { isExpired($0.metadata, at: now) ? $0.metadata.key : nil }
         for key in expiredKeys {
             remove(key)
@@ -702,14 +759,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// An entry's key with the date the eviction policy orders it by and the key's string value,
     /// which orders entries with equal dates so the order doesn't depend on dictionary iteration order.
     private func rankedKey(_ slot: Slot) -> (key: KeyType, date: Date, name: String) {
-        let metadata = slot.metadata
-        return switch policy {
-            case .fifo,
-                 .lifo:
-                (metadata.key, metadata.creation, metadata.key.stringValue)
-            case .lru:
-                (metadata.key, metadata.lastAccess, metadata.key.stringValue)
-        }
+        (slot.metadata.key, orderingDate(of: slot.metadata), slot.metadata.key.stringValue)
     }
 
     /// Whether the eviction policy removes one entry before another: FIFO and LRU remove the

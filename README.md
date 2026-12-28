@@ -177,6 +177,8 @@ let cache = Cache(
 
 Synchronization uses [Kronos](https://github.com/MobileNativeFoundation/Kronos) to query NTP servers from the main run loop and finishes in the background; the clock keeps using the system date until it succeeds. On watchOS, visionOS, and Linux, the clock always uses the system date.
 
+When the clock moves back by more than a minute, as when a wrong device date is corrected, the cache removes the entries dated further ahead than that, since they would otherwise outlive their lifetimes. Smaller corrections keep every entry.
+
 ### Testing
 
 Pass a `ManualClock` to test expiration and eviction without waiting for real time to pass:

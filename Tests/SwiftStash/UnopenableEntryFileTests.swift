@@ -39,7 +39,7 @@ struct UnopenableEntryFileTests {
         let engine = engine(name, encrypted: encrypted)
         let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
         let before = try Set(FileManager.default.contentsOfDirectory(atPath: directory.path))
-        #expect(engine.persist(CacheEntry(key: key, value: value)))
+        #expect(engine.persist(CacheEntry(key: key, value: value, creation: clock.now, lastAccess: clock.now)))
         let added = try Set(FileManager.default.contentsOfDirectory(atPath: directory.path)).subtracting(before)
         return try directory.appendingPathComponent(#require(added.first))
     }

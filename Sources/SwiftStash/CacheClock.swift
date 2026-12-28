@@ -6,6 +6,13 @@ import Foundation
 /// which entries have expired. Caches use ``SystemClock`` unless you pass another clock:
 /// `NetworkTimeClock`, from the `SwiftStashNetworkTime` library, for time that doesn't depend
 /// on the device's date setting, or ``ManualClock`` in tests.
+///
+/// A clock's time can move back, as when someone corrects a device date that was set ahead:
+/// - When it moves back by a minute or less, the cache keeps its entries, and dates new entries and
+///   accesses just after its latest one until the clock catches up.
+/// - When it moves back further, the cache removes the entries created, or with the LRU policy last
+///   accessed, more than a minute after the clock's new time. They count as expired, because they
+///   would otherwise outlive their lifetimes.
 public protocol CacheClock: Sendable {
 
     /// The current date.
