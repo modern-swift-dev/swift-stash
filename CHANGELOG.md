@@ -13,6 +13,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Fixed
 
+- When the entry header length stored in an entry file was damaged, updating the entry could write hundreds of megabytes over its value, and on 32-bit watchOS stop the process. The engine now treats such a file as damaged.
 - A cache with a cost limit read every value stored without a cost each time it was created, to compute its cost. It now stores the computed cost, so only the first launch reads those values.
 - An addition that evicted two or more entries sorted every entry in the cache, which took about nine times as long as evicting one. Evicting a few entries now takes a few passes over the entries. Adding many values whose costs sum past `Int.max` no longer takes quadratic time.
 - An entry file from an earlier release that couldn't be read when the cache was first used, such as while the device was locked, was forgotten, so its entry returned after its key was removed or replaced. `DiskStorageEngine` now deletes such a file once it can read it, and tries again to delete files it couldn't delete.

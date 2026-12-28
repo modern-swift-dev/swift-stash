@@ -130,7 +130,7 @@ struct EntryFileFormat {
     func readHeader(of url: URL) throws -> ScannedFile {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
-        guard let headerLength = try headerRegionLength(in: handle.read(upToCount: prefixLength) ?? Data()) else {
+        guard let headerLength = try headerRegionLength(of: handle) else {
             let file = try decodeFile(at: url)
             return ScannedFile(url: url, header: file.header, isLegacyFormat: file.isLegacyFormat)
         }
@@ -148,7 +148,7 @@ struct EntryFileFormat {
     func overwriteHeader(of url: URL, with header: EntryHeader) throws -> Bool {
         let handle = try FileHandle(forUpdating: url)
         defer { try? handle.close() }
-        guard let regionLength = try headerRegionLength(in: handle.read(upToCount: prefixLength) ?? Data()) else {
+        guard let regionLength = try headerRegionLength(of: handle) else {
             return false
         }
         let headerData = try encoder.encode(header)
@@ -177,24 +177,35 @@ struct EntryFileFormat {
 
     /// The header region's length stated at the start of a file in this format, or `nil` when
     /// the data doesn't start like one.
-    private func headerRegionLength(in data: Data) -> Int? {
+    ///
+    /// - Throws: An error when the header region would go past the end of the file.
+    private func headerRegionLength(in data: Data, fileSize: UInt64) throws -> Int? {
         guard data.count >= prefixLength, data.starts(with: signature) else {
             return nil
         }
-        return data.dropFirst(signature.count).prefix(MemoryLayout<UInt32>.size).reduce(0) { $0 << 8 | Int($1) }
+        // The largest length a file can state doesn't fit in an `Int` of 32 bits.
+        let length = data.dropFirst(signature.count).prefix(MemoryLayout<UInt32>.size).reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+        guard UInt64(prefixLength) + length <= fileSize, let length = Int(exactly: length) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return length
+    }
+
+    /// The header region's length stated at the start of an open file, leaving the file at the header region.
+    private func headerRegionLength(of handle: FileHandle) throws -> Int? {
+        let fileSize = try handle.seekToEnd()
+        try handle.seek(toOffset: 0)
+        return try headerRegionLength(in: handle.read(upToCount: prefixLength) ?? Data(), fileSize: fileSize)
     }
 
     /// The header region and value region of a file in this format, or `nil` when the data
     /// doesn't start like one.
     private func regions(of data: Data) throws -> (header: Data, value: Data)? {
-        guard let headerLength = headerRegionLength(in: data) else {
+        guard let headerLength = try headerRegionLength(in: data, fileSize: UInt64(data.count)) else {
             return nil
         }
         let headerStart = data.startIndex + prefixLength
         let headerEnd = headerStart + headerLength
-        guard data.endIndex >= headerEnd else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
         return (Data(data[headerStart ..< headerEnd]), Data(data[headerEnd...]))
     }
 
