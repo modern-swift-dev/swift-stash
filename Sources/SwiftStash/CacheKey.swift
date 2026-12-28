@@ -2,6 +2,12 @@
 ///
 /// Cache keys must have a lossless string representation so storage engines can
 /// persist and restore them. String-backed enums receive default implementations.
+///
+/// Keys whose string values are canonically equivalent, such as "é" written as one or two Unicode
+/// scalars, must be equal, as `String` keys are. ``DiskStorageEngine`` stores such keys in the same
+/// entry file. If they aren't equal, only the entry added last is stored, and the other key's value
+/// is lost once it's released from memory. Equal keys can have different string values, as with keys
+/// that ignore case.
 public protocol CacheKey: Hashable, Sendable {
 
     /// The string representation used by persistent storage.

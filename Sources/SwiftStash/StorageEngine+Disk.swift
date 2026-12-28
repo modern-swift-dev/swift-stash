@@ -238,7 +238,8 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     /// Reads and deserializes the value stored for a key.
     ///
     /// A file that can't be decrypted, decoded, or deserialized is removed. A file that can't be
-    /// read, such as a protected file while the device is locked, is left in place.
+    /// read, such as a protected file while the device is locked, is left in place, and so is a
+    /// file that holds the entry of another key.
     ///
     /// - Parameter key: The key of the entry whose value to load.
     /// - Returns: The stored value, or `nil` when it's missing or can't be read.
@@ -249,7 +250,11 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
         let url = currentFiles[key] ?? entryFileURL(for: key)
         let data: Data
         do {
-            data = try format.decodeFile(at: url).value
+            let file = try format.decodeFile(at: url)
+            guard holds(key, in: file.header) else {
+                return nil
+            }
+            data = file.value
         } catch {
             log(error)
             if isDamaged(error) {
@@ -327,8 +332,9 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     /// damaged by an interrupted update is removed when it's next loaded.
     ///
     /// - Parameter metadata: The updated metadata of a stored entry.
-    /// - Returns: `true` when the metadata was written; `false` when the entry's file is missing or
-    ///   can't be updated, or the writing options include `withoutOverwriting`.
+    /// - Returns: `true` when the metadata was written; `false` when the entry's file is missing,
+    ///   can't be updated, or holds the entry of another key, or the writing options include
+    ///   `withoutOverwriting`.
     @discardableResult public func persistMetadata(_ metadata: CacheEntryMetadata<KeyType>) -> Bool {
         if !hasLoaded {
             _ = scan()
@@ -340,6 +346,9 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
         let url = entryFileURL(for: metadata.key)
         let currentURL = currentFiles[metadata.key] ?? url
         do {
+            guard try holds(metadata.key, in: format.readHeader(of: currentURL).header) else {
+                return false
+            }
             if try format.overwriteHeader(of: currentURL, with: header) {
                 return true
             }
@@ -389,6 +398,12 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     /// The canonical entry file of a key.
     private func entryFileURL(for key: KeyType) -> URL {
         directory.appendingPathComponent(format.fileName(for: key.stringValue))
+    }
+
+    /// Whether an entry file's header belongs to a key. Unequal keys with canonically equivalent
+    /// string values share a file, which holds the entry persisted last.
+    private func holds(_ key: KeyType, in header: EntryHeader) -> Bool {
+        KeyType(stringValue: header.key) == key
     }
 
     private func removeLegacyFiles(for key: KeyType, keeping url: URL) {

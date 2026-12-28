@@ -11,6 +11,8 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Fixed
 
+- Two unequal cache keys with canonically equivalent strings, such as custom keys compared byte by byte, share an entry file, and reading one could return the other's value from disk. Such a read now returns `nil`.
+- After an equal cache key with another spelling replaced an entry, `Cache.keys()` returned the old spelling.
 - `TextDiskStorageSerializer` stored strings that its encoding changes without reporting an error, so they came back different from disk: text starting with a byte order mark in UTF-8, and some text in encodings such as non-lossy ASCII and Shift JIS. It now rejects them with `unrepresentableValue(encoding:)`, so the cache keeps them in memory only.
 - The [Encrypting entries on disk](https://modern-swift-dev.github.io/docs/swift-stash/documentation/encrypting-entries-on-disk/) guide didn't say that changing the encryption key while the old cache is alive stops the process, or that entry files can be copied between directories that share an encryption key. It now shows how to release the old cache first, and recommends a separate encryption key for each directory.
 - Callers that joined a fetch in `Cache.value(for:expiresAfter:orFetch:)` could resume before the caller that started it. After a successful fetch, the cache then still reported the value missing; after a failed one, an immediate retry got the old error back without running its own fetch. The first caller to resume now adds the value or ends the failed fetch.

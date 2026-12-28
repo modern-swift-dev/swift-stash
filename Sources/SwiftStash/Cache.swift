@@ -329,7 +329,8 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// - Returns: An unordered array of cache keys.
     public func keys() -> [KeyType] {
         loadIfNeeded()
-        return Array(slots.keys)
+        // Replacing an entry keeps the dictionary's own key, which can be spelled differently.
+        return slots.values.map(\.metadata.key)
     }
 
     /// Returns all unexpired values held by the cache.
