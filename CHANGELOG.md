@@ -11,6 +11,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Fixed
 
+- The example packages failed to build from a checkout in a folder not named `swift-stash`, such as a ZIP download. The disk examples also said they loaded a value from disk while it was still in memory; they now read it from disk.
 - Reading `NetworkTimeClock.now` at the moment the system date changed could stop the process or return a time off by the whole change. The clock now measures elapsed time with `CLOCK_MONOTONIC_RAW`, which doesn't depend on the system date.
 - Two unequal cache keys with canonically equivalent strings, such as custom keys compared byte by byte, share an entry file, and reading one could return the other's value from disk. Such a read now returns `nil`.
 - After an equal cache key with another spelling replaced an entry, `Cache.keys()` returned the old spelling.

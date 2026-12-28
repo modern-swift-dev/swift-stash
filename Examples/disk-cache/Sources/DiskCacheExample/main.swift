@@ -22,8 +22,11 @@ private struct Profile: Codable, Identifiable, Sendable {
         let profile = Profile(id: "42", displayName: "Ada")
         await cache.add(profile)
 
+        // Release the value from memory, so the cache reads it from disk again.
+        await cache.unloadValues()
+
         if let cachedProfile = await cache[profile.id] {
-            print("Loaded from disk-backed cache: \(cachedProfile.displayName)")
+            print("Loaded from disk: \(cachedProfile.displayName)")
         }
     }
 }

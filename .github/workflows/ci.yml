@@ -32,10 +32,13 @@ jobs:
         run: swift build -c release 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
       - name: Release tests
         run: swift test -c release 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
-      - name: Build examples
+      - name: Run examples
         run: |
           for example in Examples/*/; do
-            swift build --package-path "$example" 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
+            output="$(swift run --package-path "$example")"
+            echo "$output"
+            # The examples print nothing when they can't read back the value they stored.
+            test -n "$output"
           done
 
   # The oldest supported Swift version, tested with plain SwiftPM output.

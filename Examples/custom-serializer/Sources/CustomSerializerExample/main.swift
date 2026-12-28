@@ -33,6 +33,9 @@ private struct TemperatureSerializer: DiskStorageSerializer {
 
         await cache.add(Temperature(celsius: 21.5), for: "office")
 
+        // Release the value from memory, so the cache deserializes it from disk.
+        await cache.unloadValues()
+
         if let temperature = await cache["office"] {
             print("Office: \(temperature.celsius) °C")
         }

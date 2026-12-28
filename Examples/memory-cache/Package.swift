@@ -6,7 +6,7 @@ let package = Package(
     name: "MemoryCacheExample",
     platforms: [.macOS(.v14)],
     dependencies: [
-        .package(path: "../..")
+        .package(name: "swift-stash", path: "../..")
     ],
     targets: [
         .executableTarget(

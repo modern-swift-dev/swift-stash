@@ -23,7 +23,7 @@ MemoryCacheExample
 
 ## Disk cache with JSON
 
-The JSON serializer stores a `Codable` profile, and the cache reads the profile through its string ID.
+The JSON serializer stores a `Codable` profile, and the cache reads the profile through its string ID. Calling `unloadValues()` first releases the profile from memory, so the cache reads it from disk.
 
 DiskCacheExample
 
@@ -31,7 +31,7 @@ DiskCacheExample
 
 ## Encrypted disk cache
 
-An encryption key encrypts each entry file. On platforms without CryptoKit, the package adds swift-crypto for `SymmetricKey`, as [Encrypting entries on disk](/docs/swift-stash/documentation/encrypting-entries-on-disk/) shows.
+An encryption key encrypts each entry file, and the cache decrypts the account when it reads it back from disk. On platforms without CryptoKit, the package adds swift-crypto for `SymmetricKey`, as [Encrypting entries on disk](/docs/swift-stash/documentation/encrypting-entries-on-disk/) shows.
 
 EncryptedDiskCacheExample
 
@@ -41,7 +41,7 @@ EncryptedDiskCacheExample
 
 ## Custom disk serializer
 
-A serializer converts one stored type to `Data` and back. This example persists a temperature as an eight-byte value.
+A serializer converts one stored type to `Data` and back. This example persists a temperature as an eight-byte value and reads it back from disk.
 
 CustomSerializerExample
 

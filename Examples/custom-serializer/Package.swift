@@ -6,7 +6,7 @@ let package = Package(
     name: "CustomSerializerExample",
     platforms: [.macOS(.v14)],
     dependencies: [
-        .package(path: "../..")
+        .package(name: "swift-stash", path: "../..")
     ],
     targets: [
         .executableTarget(

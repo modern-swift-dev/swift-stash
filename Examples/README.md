@@ -9,4 +9,4 @@ swift run --package-path Examples/encrypted-disk-cache
 swift run --package-path Examples/custom-serializer
 ```
 
-When copying an example into another repository, replace the local package dependency in its `Package.swift` with the Git URL and version requirement shown in the project README.
+They build from a checkout in a folder with any name. When copying an example into another repository, replace the local package dependency in its `Package.swift` with the Git URL and version requirement shown in the project README.

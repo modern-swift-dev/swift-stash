@@ -27,8 +27,11 @@ private struct Account: Codable, Identifiable, Sendable {
         let account = Account(id: "FR7630006000011234567890189", balance: 4200)
         await cache.add(account)
 
+        // Release the value from memory, so the cache reads and decrypts its entry file.
+        await cache.unloadValues()
+
         if let cachedAccount = await cache[account.id] {
-            print("Loaded from encrypted disk cache: \(cachedAccount.balance)")
+            print("Loaded from encrypted disk: \(cachedAccount.balance)")
         }
     }
 }
