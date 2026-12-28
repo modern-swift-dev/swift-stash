@@ -158,6 +158,25 @@ struct CostLimitTests {
         #expect(await cache.totalCost == 3)
     }
 
+    @Test func `total cost is exact again after saturating several times over`() async {
+        let cache = Cache(
+            storageEngine: MemoryStorageEngine<String, Int>(),
+            clock: clock,
+            costLimit: CostLimit(maxCost: .max) { $0 }
+        )
+        await cache.add((0 ..< 5).map { ("huge \($0)", Int.max - $0) } + [("small", 3)])
+        #expect(await cache.totalCost == .max)
+
+        for index in 0 ..< 4 {
+            await cache.remove("huge \(index)")
+        }
+        #expect(await cache.totalCost == .max - 1)
+        await cache.remove("small")
+        #expect(await cache.totalCost == .max - 4)
+        await cache.add(1, for: "huge 4")
+        #expect(await cache.totalCost == 1)
+    }
+
     @Test func `negative stored costs count as zero`() async {
         let directory = directories.make("TestNegativeStoredCost")
         let date = clock.now

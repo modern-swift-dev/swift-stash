@@ -71,7 +71,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// The total cost of the entries currently held by the cache, or `0` when the cache has no cost limit.
     public var totalCost: Int {
         loadIfNeeded()
-        return loadedTotalCost
+        return loadedTotalCost.clamped
     }
 
     /// The executor that runs the cache's work, including its storage engine's I/O, on a serial queue
@@ -86,7 +86,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     }
 
     /// The total cost of the entries in `slots`
-    private var loadedTotalCost = 0
+    private var loadedTotalCost = TotalCost()
 
     /// Whether the entries have been loaded from the storage engine
     private var hasLoaded = false
@@ -221,7 +221,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
             }
         }
         slots = loaded
-        loadedTotalCost = recomputedTotalCost()
+        for slot in loaded.values {
+            loadedTotalCost += slot.metadata.cost ?? 0
+        }
         latestDate = loaded.values.reduce(.distantPast) { max($0, newestDate(of: $1.metadata)) }
     }
 
@@ -306,21 +308,6 @@ public actor Cache<StorageEngineType: StorageEngine> {
             memoryPressureSource != nil
         }
     #endif
-
-    /// Adds to the total cost once `slots` reflects the change, saturating at `Int.max`
-    /// instead of overflowing.
-    private func adjustTotalCost(by delta: Int) {
-        let (sum, overflow) = loadedTotalCost.addingReportingOverflow(delta)
-        loadedTotalCost = overflow || loadedTotalCost == .max ? recomputedTotalCost() : sum
-    }
-
-    /// The total cost of the entries in `slots`, saturating at `Int.max`.
-    private func recomputedTotalCost() -> Int {
-        slots.values.reduce(0) { total, slot in
-            let (sum, overflow) = total.addingReportingOverflow(slot.metadata.cost ?? 0)
-            return overflow ? .max : sum
-        }
-    }
 
     /// Returns all keys currently held by the cache.
     ///
@@ -442,18 +429,17 @@ public actor Cache<StorageEngineType: StorageEngine> {
         }
         guard let value = storageEngine.loadValue(for: key) else {
             slots.removeValue(forKey: key)
-            adjustTotalCost(by: -(slot.metadata.cost ?? 0))
+            loadedTotalCost -= slot.metadata.cost ?? 0
             return nil
         }
         slot.value = value
-        var delta = 0
         if let costLimit {
             let cost = costLimit.cost(of: value)
-            delta = cost - (slot.metadata.cost ?? 0)
+            loadedTotalCost += cost
+            loadedTotalCost -= slot.metadata.cost ?? 0
             slot.metadata.cost = cost
         }
         slots[key] = slot
-        adjustTotalCost(by: delta)
         return value
     }
 
@@ -613,9 +599,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// Inserts or replaces an entry, keeping the total cost up to date.
     private func store(_ entry: CacheEntry<KeyType, CacheType>) {
         fetches[entry.key] = nil
-        let delta = (entry.cost ?? 0) - (slots[entry.key]?.metadata.cost ?? 0)
+        loadedTotalCost += entry.cost ?? 0
+        loadedTotalCost -= slots[entry.key]?.metadata.cost ?? 0
         slots[entry.key] = Slot(metadata: entry.metadata, value: entry.value, isPersisted: false)
-        adjustTotalCost(by: delta)
     }
 
     /// Persists an added entry. When that fails, the entry stays in memory only, and any older
@@ -636,7 +622,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     /// Entries that cost more than the limit by themselves go first, since evicting the others
     /// can't make room for them.
     private func enforceLimits() {
-        if let costLimit, loadedTotalCost > costLimit.maxCost {
+        if let costLimit, loadedTotalCost.clamped > costLimit.maxCost {
             for slot in slots.values where (slot.metadata.cost ?? 0) > costLimit.maxCost {
                 remove(slot.metadata.key)
             }
@@ -649,9 +635,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
                 slots.keys.forEach(remove)
             }
         }
-        if let costLimit, loadedTotalCost > costLimit.maxCost {
+        if let costLimit, loadedTotalCost.clamped > costLimit.maxCost {
             evictExpired()
-            evict { loadedTotalCost > costLimit.maxCost }
+            evict { loadedTotalCost.clamped > costLimit.maxCost }
         }
     }
 
@@ -668,7 +654,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
             storageEngine.delete(forKey: key)
             return
         }
-        adjustTotalCost(by: -(slot.metadata.cost ?? 0))
+        loadedTotalCost -= slot.metadata.cost ?? 0
         if let value = slot.value {
             storageEngine.delete(CacheEntry(metadata: slot.metadata, value: value))
         } else {
@@ -697,7 +683,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         loadIfNeeded()
         fetches.removeAll()
         slots.removeAll()
-        loadedTotalCost = 0
+        loadedTotalCost = TotalCost()
         storageEngine.clear()
     }
 
@@ -748,8 +734,8 @@ public actor Cache<StorageEngineType: StorageEngine> {
 
     /// Removes entries in the order the eviction policy removes them while a condition holds.
     ///
-    /// The first entry is found in a single pass, and the entries are sorted only when more
-    /// than one is removed, so evicting the entry an addition pushed over a limit takes linear time.
+    /// The first entry is found in a single pass, and the others are ordered only when more than
+    /// one is removed, and only as far as needed, so evicting a few entries takes linear time.
     private func evict(while shouldEvict: () -> Bool) {
         guard shouldEvict(), let first = slots.values.lazy.map(rankedKey).min(by: evictsFirst) else {
             return
@@ -758,11 +744,12 @@ public actor Cache<StorageEngineType: StorageEngine> {
         guard shouldEvict() else {
             return
         }
-        for ranked in slots.values.map(rankedKey).sorted(by: evictsFirst) {
+        slots.values.map(rankedKey).visitInOrder(by: evictsFirst) { ranked in
             guard shouldEvict() else {
-                return
+                return false
             }
             remove(ranked.key)
+            return true
         }
     }
 

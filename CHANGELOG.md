@@ -12,6 +12,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Fixed
 
+- An addition that evicted two or more entries sorted every entry in the cache, which took about nine times as long as evicting one. Evicting a few entries now takes a few passes over the entries. Adding many values whose costs sum past `Int.max` no longer takes quadratic time.
 - An entry file from an earlier release that couldn't be read when the cache was first used, such as while the device was locked, was forgotten, so its entry returned after its key was removed or replaced. `DiskStorageEngine` now deletes such a file once it can read it, and tries again to delete files it couldn't delete.
 - `DiskStorageEngine` now logs when it can't list its directory or delete an entry file.
 - When a write was interrupted, such as when the system stopped the app, a temporary file holding the entry could stay on disk, even after `clear()`. `DiskStorageEngine` now writes its temporary files in the storage directory, and `clear()` removes them.

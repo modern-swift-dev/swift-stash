@@ -407,6 +407,23 @@ struct CacheTests {
         #expect(counter.total == 101)
     }
 
+    @Test(arguments: [EvictionPolicy.fifo(threshold: 300), .lifo(threshold: 300), .lru(threshold: 300)], [2, 5, 99])
+    func `evicting several entries ranks each entry at most twice and keeps the order`(policy: EvictionPolicy, evicted: Int) async {
+        let counter = RankingCounter()
+        let cache = Cache(policy: policy, storageEngine: MemoryStorageEngine<CountedKey, Int>(), clock: clock)
+        // Pairs of entries have equal dates, which their keys' strings order.
+        for id in stride(from: 100, to: 200, by: 2) {
+            await cache.add([id + 1, id].map { (CountedKey(id: $0, counter: counter), $0) })
+            clock.advance(by: 1)
+        }
+
+        await cache.evictUntil(maxCount: 100 - evicted)
+
+        #expect(counter.total <= 200)
+        let kept = await cache.values().sorted()
+        #expect(kept == (policy == .lifo(threshold: 300) ? Array(100 ..< 200 - evicted) : Array(100 + evicted ..< 200)))
+    }
+
     private final class CountingStorageEngine: StorageEngine, @unchecked Sendable {
         private(set) var persistCount = 0
 
