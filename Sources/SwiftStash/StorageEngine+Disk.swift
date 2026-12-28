@@ -35,6 +35,18 @@ private let diskStorageWritingOptions: Data.WritingOptions = [.atomic]
 /// metadata, with AES-256-GCM, and to name each file with a keyed hash of its cache key.
 /// SwiftStash doesn't create or store encryption keys; the app supplies its own.
 ///
+/// ## Writing options
+///
+/// By default, the engine writes files atomically. Options you pass to an initializer replace that
+/// default, so keep `.atomic` among them. Without it, a write that's interrupted can leave part of a
+/// value, which serializers for text or raw bytes accept as a whole one.
+///
+/// `.withoutOverwriting` can't be combined with `.atomic`; creating an engine with both stops the
+/// process. With `.withoutOverwriting`, replacing an entry whose file exists doesn't store the new value.
+/// The cache keeps that value in memory only and deletes the file, so it stores the replacement
+/// after that. The access dates of LRU reads aren't stored either, and values read since the cache was
+/// created can stay in memory when it unloads values.
+///
 /// Example:
 /// ```swift
 /// let engine = DiskStorageEngine(
@@ -125,6 +137,8 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     ///   - keyType: The key type used by this engine.
     ///   - serializer: The serializer used to convert stored values to and from data.
     ///   - options: Options passed to file writes, including writes that migrate legacy filenames.
+    ///     They replace the default, `.atomic`, so include it with other options, as in
+    ///     `[.atomic, .completeFileProtection]`. See <doc:DiskStorageEngine#Writing-options>.
     ///   - encryptionKey: An encryption key of at least 256 bits that encrypts each entry file and
     ///     makes its name unguessable, or `nil`, the default, to store entries unencrypted. The engine
     ///     deletes entry files it can't decrypt, including files written with another encryption key
@@ -147,6 +161,8 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     ///   - directory: The name of the directory below the app cache directory.
     ///   - serializer: The serializer used to convert stored values to and from data.
     ///   - options: Options passed to file writes, including writes that migrate legacy filenames.
+    ///     They replace the default, `.atomic`, so include it with other options, as in
+    ///     `[.atomic, .completeFileProtection]`. See <doc:DiskStorageEngine#Writing-options>.
     ///   - encryptionKey: An encryption key of at least 256 bits that encrypts each entry file and
     ///     makes its name unguessable, or `nil`, the default, to store entries unencrypted. The engine
     ///     deletes entry files it can't decrypt, including files written with another encryption key
@@ -180,7 +196,8 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     ///   - keyType: The key type used by this engine.
     ///   - serializer: The serializer used to convert stored values to and from data.
     ///   - options: Options passed to file writes, including writes that migrate legacy filenames.
-    ///     The default is atomic replacement.
+    ///     They replace the default, `.atomic`, so include it with other options, as in
+    ///     `[.atomic, .completeFileProtection]`. See <doc:DiskStorageEngine#Writing-options>.
     ///   - encryptionKey: An encryption key of at least 256 bits that encrypts each entry file and
     ///     makes its name unguessable, or `nil`, the default, to store entries unencrypted. The engine
     ///     deletes entry files it can't decrypt, including files written with another encryption key
@@ -195,6 +212,10 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
         if let encryptionKey {
             precondition(encryptionKey.bitCount >= 256, "The encryption key must be at least 256 bits long")
         }
+        precondition(
+            !options.isSuperset(of: [.atomic, .withoutOverwriting]),
+            "The writing options .atomic and .withoutOverwriting can't be combined"
+        )
         self.directory = directory
         try? FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
         writingOptions = options

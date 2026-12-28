@@ -4,6 +4,7 @@ import Foundation
 ///
 /// Pass `.infinity` as the threshold for entries that never expire by age, such as in a cache
 /// limited only by its maximum count or cost. Entries added with their own lifetime still expire.
+/// Creating a cache with a threshold that isn't a number stops the process.
 public enum EvictionPolicy: Sendable, Equatable {
 
     /// Evicts entries in first-in, first-out order.
@@ -20,6 +21,16 @@ public enum EvictionPolicy: Sendable, Equatable {
     ///
     /// - Parameter threshold: The maximum interval, in seconds, since an entry was last accessed before it is considered expired.
     case lru(threshold: TimeInterval)
+
+    /// The age at which entries expire, in seconds.
+    var threshold: TimeInterval {
+        switch self {
+            case let .fifo(threshold),
+                 let .lifo(threshold),
+                 let .lru(threshold):
+                threshold
+        }
+    }
 }
 
 /// An actor-isolated cache backed by a storage engine.
@@ -180,6 +191,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         maxCount: Int? = nil,
         costLimit: CostLimit<CacheType>? = nil
     ) {
+        precondition(!policy.threshold.isNaN, "The eviction policy's threshold must be a number")
         self.policy = policy
         self.clock = clock
         self.maxCount = maxCount
@@ -451,13 +463,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         if let expiration = entry.expiration, expiration <= now {
             return true
         }
-        let threshold = switch policy {
-            case let .fifo(threshold),
-                 let .lifo(threshold),
-                 let .lru(threshold):
-                threshold
-        }
-        return orderingDate(of: entry) <= Date(timeInterval: -threshold, since: now)
+        return orderingDate(of: entry) <= Date(timeInterval: -policy.threshold, since: now)
     }
 
     /// Adds multiple values to the cache using their corresponding keys.
@@ -470,6 +476,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///   - values: Key-value pairs to add. An existing entry with the same key is replaced.
     ///   - lifetime: The number of seconds after which the entries expire, even if the eviction
     ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
+    ///     A lifetime that isn't a number stops the process.
     public func add(_ values: [(KeyType, CacheType)], expiresAfter lifetime: TimeInterval? = nil) {
         loadIfNeeded()
         let creation = advanceDate()
@@ -511,6 +518,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///   - key: The key used to retrieve the value.
     ///   - lifetime: The number of seconds after which the entry expires, even if the eviction
     ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
+    ///     A lifetime that isn't a number stops the process.
     /// - Returns: The cache entry created for the value, even when it was evicted immediately.
     @discardableResult public func add(
         _ value: CacheType,
@@ -562,6 +570,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///   - key: The key identifying the value.
     ///   - lifetime: The number of seconds after which a fetched value expires, even if the eviction
     ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
+    ///     A lifetime that isn't a number stops the process.
     ///     A call that waits for a fetch in progress uses the lifetime of the call that started it.
     ///   - fetch: Produces the value when the cache doesn't hold it.
     /// - Returns: The cached or fetched value.
@@ -571,6 +580,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
         expiresAfter lifetime: TimeInterval? = nil,
         orFetch fetch: @escaping @Sendable () async throws -> CacheType
     ) async throws -> CacheType {
+        Self.checkLifetime(lifetime)
         if let value = self[key] {
             return value
         }
@@ -590,9 +600,15 @@ public actor Cache<StorageEngineType: StorageEngine> {
         return value
     }
 
+    /// Stops the process for a lifetime that isn't a number, with which an entry would never expire.
+    private static func checkLifetime(_ lifetime: TimeInterval?) {
+        precondition(lifetime?.isNaN != true, "An entry's lifetime must be a number")
+    }
+
     /// The date when a lifetime ends, or `nil` for one that never does, since storage engines may
     /// not be able to persist an infinite date.
     private static func expiration(after lifetime: TimeInterval?, from date: Date) -> Date? {
+        checkLifetime(lifetime)
         guard let lifetime, lifetime != .infinity else {
             return nil
         }
@@ -791,6 +807,7 @@ public extension Cache where CacheType: Identifiable, CacheType.ID == KeyType {
     ///   - value: The value to cache.
     ///   - lifetime: The number of seconds after which the entry expires, even if the eviction
     ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
+    ///     A lifetime that isn't a number stops the process.
     /// - Returns: The cache entry created for the value.
     @discardableResult func add(_ value: CacheType, expiresAfter lifetime: TimeInterval? = nil) -> CacheEntry<KeyType, CacheType> {
         add(value, for: value.id, expiresAfter: lifetime)
