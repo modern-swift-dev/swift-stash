@@ -378,8 +378,8 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///
     /// Entries stay in the cache, and their values are read from storage the next time they're
     /// needed. Call this method to reduce memory use. On Apple platforms, the cache also calls it
-    /// whenever the system reports memory pressure. Values the storage engine failed to persist
-    /// stay in memory. The method has no effect when the storage engine can't load values on
+    /// whenever the system reports memory pressure. Values the storage engine failed to persist,
+    /// when they were added or last read, stay in memory. The method has no effect when the storage engine can't load values on
     /// demand, as with ``MemoryStorageEngine``.
     public func unloadValues() {
         loadIfNeeded()
@@ -413,8 +413,8 @@ public actor Cache<StorageEngineType: StorageEngine> {
         if case let .lru(threshold) = policy, let persistedAccess = slots[key]?.persistedAccess,
            now.timeIntervalSince(persistedAccess) >= Self.accessPersistenceInterval(for: threshold) {
             // Storage may still hold an older value of an unpersisted entry, so persist it whole.
-            if !slot.isPersisted || !storageEngine.persistMetadata(metadata), storageEngine.persist(entry) {
-                slots[key]?.isPersisted = true
+            if !slot.isPersisted || !storageEngine.persistMetadata(metadata) {
+                slots[key]?.isPersisted = storageEngine.persist(entry)
             }
             slots[key]?.persistedAccess = now
         }

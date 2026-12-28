@@ -1,5 +1,5 @@
 import Foundation
-import SwiftStash
+@testable import SwiftStash
 import Testing
 
 private struct SerializationError: Error {}
@@ -71,5 +71,28 @@ struct FailedPersistenceTests {
         #expect(await cache["key"] == "value")
 
         #expect(await makeCache(directory)["key"] == "value")
+    }
+
+    @Test func `unloading keeps a value that a read could not persist again`() async throws {
+        let directory = directories.make("TestFailedPersistenceRewrite")
+        let file = URL.swiftStashCacheDirectory.appendingPathComponent(directory).appendingPathComponent("key".cacheEntryFileName)
+        let cache = makeCache(directory)
+        await cache.add("value", for: "key")
+
+        // The system purges the file, and the read can't write it again.
+        try FileManager.default.removeItem(at: file)
+        serializer.setFails(true)
+        clock.advance(by: 5)
+        #expect(await cache["key"] == "value")
+        await cache.unloadValues()
+        #expect(await cache["key"] == "value")
+
+        // Once a read persists the value, it can be unloaded, so it's lost with its file.
+        serializer.setFails(false)
+        clock.advance(by: 5)
+        #expect(await cache["key"] == "value")
+        await cache.unloadValues()
+        try FileManager.default.removeItem(at: file)
+        #expect(await cache["key"] == nil)
     }
 }
