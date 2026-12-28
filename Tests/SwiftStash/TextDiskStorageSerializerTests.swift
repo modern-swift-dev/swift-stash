@@ -59,9 +59,11 @@ import Testing
         (.shiftJIS, "¢5 − £3")
     ]
 
+    /// The Symbol encoding is left out because Foundation crashes when it converts a one-character
+    /// string to it on x86_64 Linux.
     private static let encodings: [String.Encoding] = [
         .ascii, .utf8, .utf16, .utf16BigEndian, .utf16LittleEndian, .utf32, .utf32BigEndian, .utf32LittleEndian,
-        .isoLatin1, .isoLatin2, .macOSRoman, .nextstep, .nonLossyASCII, .symbol,
+        .isoLatin1, .isoLatin2, .macOSRoman, .nextstep, .nonLossyASCII,
         .japaneseEUC, .shiftJIS, .iso2022JP,
         .windowsCP1250, .windowsCP1251, .windowsCP1252, .windowsCP1253, .windowsCP1254
     ]
