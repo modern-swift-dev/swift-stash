@@ -43,6 +43,13 @@ let package = Package(
             ]
         ),
         .testTarget(name: "SwiftStashTests", dependencies: ["SwiftStash"], path: "Tests/SwiftStash"),
+        // Isolates code to the main actor by default, as Xcode's app template does.
+        .testTarget(
+            name: "SwiftStashMainActorTests",
+            dependencies: ["SwiftStash"],
+            path: "Tests/SwiftStashMainActor",
+            swiftSettings: [.defaultIsolation(MainActor.self)]
+        ),
         .testTarget(
             name: "SwiftStashNetworkTimeTests",
             dependencies: ["SwiftStashNetworkTime"],

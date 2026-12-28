@@ -2,6 +2,16 @@
 
 All notable changes to SwiftStash are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** `DiskStorageSerializer` inherits from `SendableMetatype`, so a serializer isolated to an actor no longer compiles. The cache calls serializers on its own queue, so such a serializer already crashed or ran with a data race. Remove `@MainActor` from a serializer marked with it. In a target that isolates code to the main actor by default, change an extension that adds the conformance to a `nonisolated extension`.
+
+### Fixed
+
+- A custom serializer in a target that isolates code to the main actor by default, as Xcode's app template does, crashed or ran with a data race when the cache called it. The compiler now leaves a serializer that conforms in its type's declaration nonisolated, without changes to its code.
+
 ## [2.1.0] - 2026-12-24
 
 ### Changed

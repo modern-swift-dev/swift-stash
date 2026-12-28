@@ -6,6 +6,11 @@ import Foundation
 /// Implementations may throw when conversion fails or return `nil` from
 /// ``deserialize(_:)`` when data cannot be converted to a value.
 ///
+/// A ``Cache`` calls its serializer on its own queue, one call at a time, so a serializer can't be
+/// isolated to an actor. In a target that isolates code to the main actor by default, the compiler
+/// leaves serializers that conform in their type's declaration nonisolated. It reports an error for one
+/// marked `@MainActor`, and for one that conforms in an extension unless that's a `nonisolated extension`.
+///
 /// Example:
 /// ```swift
 /// struct MyTypeSerializer: DiskStorageSerializer {
@@ -13,7 +18,7 @@ import Foundation
 ///     func deserialize(_ data: Data) throws -> MyType? { ... }
 /// }
 /// ```
-public protocol DiskStorageSerializer {
+public protocol DiskStorageSerializer: SendableMetatype {
 
     /// The value type this serializer converts.
     associatedtype SerializedType

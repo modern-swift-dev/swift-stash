@@ -118,6 +118,12 @@ public actor Cache<StorageEngineType: StorageEngine> {
         private var memoryPressureSource: any DispatchSourceMemoryPressure?
     #endif
 
+    /// A fetch in progress, and the lifetime its value gets
+    private struct Fetch {
+        let task: Task<CacheType, any Error>
+        let lifetime: TimeInterval?
+    }
+
     /// An entry's metadata, and its value once loaded from storage
     private struct Slot {
         var metadata: CacheEntryMetadata<KeyType>
