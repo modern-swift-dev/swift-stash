@@ -10,6 +10,8 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Fixed
 
+- Callers that joined a fetch in `Cache.value(for:expiresAfter:orFetch:)` could resume before the caller that started it. After a successful fetch, the cache then still reported the value missing; after a failed one, an immediate retry got the old error back without running its own fetch. The first caller to resume now adds the value or ends the failed fetch.
+- In a cache with a maximum count of zero, adding a value stopped calls for other keys from sharing the fetches in progress.
 - After a cache's clock moved back, as when a device date set ahead was corrected, a full FIFO or LRU cache evicted every new entry, and entries dated ahead outlived their lifetimes. The cache now removes entries dated more than a minute ahead of its clock, and keeps its order through smaller corrections.
 - The README and guides told package authors to add `"SwiftStash"` to their target's dependencies, which Swift Package Manager doesn't resolve. They now show `.product(name: "SwiftStash", package: "swift-stash")`.
 - The documentation said the cache removes expired entries after every addition. It removes them only when an addition exceeds the cache's maximum count or cost limit.

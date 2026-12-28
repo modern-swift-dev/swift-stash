@@ -116,7 +116,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     private var slots: [KeyType: Slot] = [:]
 
     /// The fetches in progress for ``value(for:expiresAfter:orFetch:)``, by key
-    private var fetches: [KeyType: Task<CacheType, any Error>] = [:]
+    private var fetches: [KeyType: Fetch] = [:]
 
     #if canImport(Darwin)
         /// Releases loaded values when the system reports memory pressure, once the cache knows
@@ -549,8 +549,13 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///
     /// Reading a cached value records an access, like the subscript. While a fetch for a key is in
     /// progress, other calls for that key wait for it instead of starting another, and receive its
-    /// value or error. A fetch that throws adds nothing. Cancelling a caller doesn't cancel the
-    /// fetch, which other callers may be waiting for.
+    /// value or error. The value is in the cache by the time any of them resumes, unless a limit,
+    /// removal, or newer addition says otherwise. A fetch that throws adds nothing, and a call made
+    /// after it throws starts another.
+    ///
+    /// Cancelling a caller doesn't cancel the fetch, which other callers may be waiting for; the
+    /// cancelled caller also waits until the fetch ends. A fetch that asks the same cache for its own
+    /// key waits for itself and never finishes.
     ///
     /// Adding or removing the key, or clearing the cache, while a fetch is in progress takes
     /// precedence over the fetch: its callers still receive the fetched value, but the cache
@@ -567,6 +572,7 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///   - key: The key identifying the value.
     ///   - lifetime: The number of seconds after which a fetched value expires, even if the eviction
     ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
+    ///     A call that waits for a fetch in progress uses the lifetime of the call that started it.
     ///   - fetch: Produces the value when the cache doesn't hold it.
     /// - Returns: The cached or fetched value.
     /// - Throws: The error thrown by `fetch`.
@@ -578,20 +584,18 @@ public actor Cache<StorageEngineType: StorageEngine> {
         if let value = self[key] {
             return value
         }
-        if let fetching = fetches[key] {
-            return try await fetching.value
-        }
-        let fetching = Task { try await fetch() }
-        fetches[key] = fetching
+        let current = fetches[key] ?? Fetch(task: Task { try await fetch() }, lifetime: lifetime)
+        fetches[key] = current
+        // The callers sharing a fetch resume in any order, and the first one ends it for all.
+        // Adding or removing the key during the fetch forgets the fetch, whose value is then outdated.
         defer {
-            if fetches[key] == fetching {
+            if fetches[key]?.task == current.task {
                 fetches[key] = nil
             }
         }
-        let value = try await fetching.value
-        // Adding or removing the key during the fetch forgets the fetch, whose value is then outdated.
-        if fetches[key] == fetching {
-            add(value, for: key, expiresAfter: lifetime)
+        let value = try await current.task.value
+        if fetches[key]?.task == current.task {
+            add(value, for: key, expiresAfter: current.lifetime)
         }
         return value
     }
@@ -637,7 +641,12 @@ public actor Cache<StorageEngineType: StorageEngine> {
             }
         }
         if let maxCount, slots.count > maxCount {
-            evictUntil(maxCount: maxCount)
+            if maxCount > 0 {
+                evictUntil(maxCount: maxCount)
+            } else {
+                // Clearing the cache would also forget the fetches in progress for other keys.
+                slots.keys.forEach(remove)
+            }
         }
         if let costLimit, loadedTotalCost > costLimit.maxCost {
             evictExpired()
