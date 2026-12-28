@@ -26,6 +26,15 @@ import Testing
             #expect(second > first)
         }
 
+        @Test func `a reading earlier than the synchronization does not move the clock back`() {
+            let clock = NetworkTimeClock()
+            let synchronized = Date(timeIntervalSince1970: 1000)
+
+            clock.record(synchronized, at: .max)
+
+            #expect(clock.now == synchronized)
+        }
+
         @Test func `reads while synchronizing concurrently`() async {
             let clock = NetworkTimeClock()
 

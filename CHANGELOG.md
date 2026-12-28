@@ -11,6 +11,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Fixed
 
+- Reading `NetworkTimeClock.now` at the moment the system date changed could stop the process or return a time off by the whole change. The clock now measures elapsed time with `CLOCK_MONOTONIC_RAW`, which doesn't depend on the system date.
 - Two unequal cache keys with canonically equivalent strings, such as custom keys compared byte by byte, share an entry file, and reading one could return the other's value from disk. Such a read now returns `nil`.
 - After an equal cache key with another spelling replaced an entry, `Cache.keys()` returned the old spelling.
 - `TextDiskStorageSerializer` stored strings that its encoding changes without reporting an error, so they came back different from disk: text starting with a byte order mark in UTF-8, and some text in encodings such as non-lossy ASCII and Shift JIS. It now rejects them with `unrepresentableValue(encoding:)`, so the cache keeps them in memory only.

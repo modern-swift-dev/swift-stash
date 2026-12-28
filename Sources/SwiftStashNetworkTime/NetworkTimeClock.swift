@@ -36,7 +36,9 @@ public final class NetworkTimeClock: CacheClock, @unchecked Sendable {
             guard let reference = lock.withLock({ reference }) else {
                 return Date()
             }
-            return reference.date.addingTimeInterval(Double(Self.uptime() - reference.uptime) / 1_000_000_000)
+            let uptime = Self.uptime()
+            let elapsed = uptime > reference.uptime ? uptime - reference.uptime : 0
+            return reference.date.addingTimeInterval(Double(elapsed) / 1_000_000_000)
         #else
             return Date()
         #endif
@@ -70,15 +72,17 @@ public final class NetworkTimeClock: CacheClock, @unchecked Sendable {
     }
 
     #if canImport(Kronos)
-        /// Makes a synchronized date the clock's current date.
-        func record(_ date: Date) {
-            let uptime = Self.uptime()
+        /// Makes a synchronized date the clock's date at a monotonic time, by default the current one.
+        func record(_ date: Date, at uptime: UInt64 = uptime()) {
             lock.withLock { reference = (date, uptime) }
         }
 
         /// Nanoseconds of a monotonic clock that keeps counting while the device sleeps.
+        ///
+        /// `CLOCK_MONOTONIC` is derived from the system date and the boot time, which aren't updated
+        /// at the same instant, so it can be off while someone changes the date.
         private static func uptime() -> UInt64 {
-            clock_gettime_nsec_np(CLOCK_MONOTONIC)
+            clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
         }
     #endif
 }
