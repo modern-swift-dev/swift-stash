@@ -52,6 +52,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
     public typealias EvictionPolicy = SwiftStash.EvictionPolicy
 
     /// A Boolean value indicating whether the cache contains no entries.
+    ///
+    /// Like ``count`` and ``keys()``, it takes into account expired entries that haven't been read
+    /// or evicted yet.
     public var isEmpty: Bool {
         loadIfNeeded()
         return slots.isEmpty
@@ -155,12 +158,12 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///   - policy: The policy used by ``evictExpired()`` and ``evictUntil(maxCount:)``. Defaults to LRU with a 300-second threshold.
     ///   - storageEngine: The storage engine that loads and persists cache entries.
     ///   - clock: The clock used to timestamp entries and find expired ones. Defaults to ``SystemClock``.
-    ///   - maxCount: The maximum number of entries to keep. After each addition, the cache calls
-    ///     ``evictUntil(maxCount:)`` with this value when it holds more entries. Pass `nil`, the default,
+    ///   - maxCount: The maximum number of entries to keep. When an addition leaves the cache with
+    ///     more entries, it calls ``evictUntil(maxCount:)`` with this value. Pass `nil`, the default,
     ///     to keep any number of entries. Entries loaded from storage aren't evicted until the next addition.
     ///   - costLimit: The maximum total cost of the entries, and how to compute each value's cost.
-    ///     After each addition, the cache removes expired entries and then evicts entries in policy
-    ///     order until the total cost is within the limit. A value that costs more than the limit
+    ///     When an addition takes the total cost over the limit, the cache removes expired entries
+    ///     and then evicts entries in policy order until the total is within it. A value that costs more than the limit
     ///     by itself isn't kept, and doesn't evict other entries. Pass `nil`, the default, for no limit.
     ///     Entries loaded from storage aren't evicted until the next addition. Entries whose values
     ///     haven't been loaded count with the cost recorded when they were stored; values stored
@@ -412,7 +415,9 @@ public actor Cache<StorageEngineType: StorageEngine> {
 
     /// Adds multiple values to the cache using their corresponding keys.
     ///
-    /// All entries in the batch receive the same creation and last-access time.
+    /// All entries in the batch receive the same creation and last-access time. When the batch
+    /// takes the cache over its maximum count or cost limit, some of the new entries may be evicted
+    /// immediately, as described in ``add(_:for:expiresAfter:)``.
     ///
     /// - Parameters:
     ///   - values: Key-value pairs to add. An existing entry with the same key is replaced.
@@ -445,13 +450,21 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///
     /// An existing entry with the same key is replaced.
     ///
+    /// When the addition takes the cache over its maximum count or cost limit, the cache first
+    /// removes expired entries, and then evicts entries in policy order. That can include the new entry:
+    /// - With LIFO, the newest entry goes first, so the new entry is evicted unless removing
+    ///   expired entries was enough.
+    /// - With FIFO and LRU, the new entry goes last, after every entry with an earlier date. Among
+    ///   entries with the same date, the lowest key goes first.
+    /// - With any policy, a value that costs more than the cost limit by itself is evicted right
+    ///   away, and a maximum count of zero or less keeps no entry.
+    ///
     /// - Parameters:
     ///   - value: The value to cache.
     ///   - key: The key used to retrieve the value.
     ///   - lifetime: The number of seconds after which the entry expires, even if the eviction
     ///     policy's threshold hasn't been reached. Pass `nil`, the default, or `.infinity` to rely on the policy alone.
-    /// - Returns: The cache entry created for the value. With a maximum count and the LIFO policy,
-    ///   the new entry may be evicted immediately, since LIFO removes the newest entries first.
+    /// - Returns: The cache entry created for the value, even when it was evicted immediately.
     @discardableResult public func add(
         _ value: CacheType,
         for key: KeyType,

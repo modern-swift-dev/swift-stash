@@ -15,11 +15,11 @@ Start with memory storage. Move to disk when an entry needs to survive beyond th
 
 - Swift 6.4 or later
 
-- macOS 14, iOS 17, tvOS 17, watchOS 10, or visionOS 1 or later
+- macOS 14, iOS 17, tvOS 17, watchOS 10, or visionOS 1 or later, or Linux
 
 ## Install {{version}}
 
-Add SwiftStash to the package dependencies in `Package.swift`. Then add `"SwiftStash"` to the dependencies of your target.
+Add SwiftStash to the package dependencies in `Package.swift`, then add its library to the dependencies of your target.
 
 Package.swift
 
@@ -28,6 +28,12 @@ Package.swift
     url: "https://github.com/modern-swift-dev/swift-stash.git",
     from: "{{version}}"
 )
+```
+
+Target dependencies
+
+```swift
+.product(name: "SwiftStash", package: "swift-stash")
 ```
 
 ## First cache entry
@@ -71,11 +77,15 @@ let cache = Cache(storageEngine: storage)
 
 Choose `.fifo`, `.lifo`, or `.lru` when creating the cache. Reads never return an expired entry; reading one removes it. Call `evictExpired()` to remove all old entries, or call `evictUntil(maxCount:)` to first remove expired entries and then enforce a maximum count.
 
+To enforce a maximum count without calling `evictUntil(maxCount:)` yourself, pass `maxCount` when creating the cache. It then evicts entries when an addition takes it over that count.
+
 SwiftStash does not run a background timer. Place the eviction call in the workflow that knows when reducing the cache makes sense.
 
 <a id="comparison-title"></a>
 
 ## Compare cache records before and after a count limit
+
+This cache uses the `.lru` policy, and `concurrency` was read after both entries were added. The other entry is the least recently used, so it's evicted first. With `.fifo`, the entry added first would be evicted instead, and with `.lifo`, the entry added last.
 
 ### Before
 

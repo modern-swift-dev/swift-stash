@@ -26,16 +26,18 @@ dependencies: [
 ]
 ```
 
-Then add `SwiftStash` to the dependencies of your target:
+Then add the `SwiftStash` library to the dependencies of your target:
 
 ```swift
 .target(
     name: "MyTarget",
-    dependencies: ["SwiftStash"]
+    dependencies: [
+        .product(name: "SwiftStash", package: "swift-stash")
+    ]
 )
 ```
 
-To use network time for expiration, also add the `SwiftStashNetworkTime` library, which depends on [Kronos](https://github.com/MobileNativeFoundation/Kronos):
+To use network time for expiration, also add the `SwiftStashNetworkTime` library, which uses [Kronos](https://github.com/MobileNativeFoundation/Kronos):
 
 ```swift
 .product(name: "SwiftStashNetworkTime", package: "swift-stash")
@@ -144,9 +146,9 @@ The threshold is measured in seconds; pass `.infinity` for entries that never ex
 await cache.add(token, for: "session", expiresAfter: 60)
 ```
 
-Reads never return an expired entry: reading one removes it and returns `nil`. With `lru`, reads are also persisted so access times survive a reload: an entry's access is written at most once every 1% of the threshold, and at most once a minute, so an entry reloaded from storage expires at most 1% of the threshold early. The other policies don't write on reads. Use `contains(_:)` to check for an entry, or `values()` to list them, without counting as an access. Call `evictExpired()` to remove all expired entries, or `evictUntil(maxCount:)` to remove expired entries and enforce a maximum count. To enforce a maximum count automatically, pass `maxCount` when creating the cache; the cache then calls `evictUntil(maxCount:)` after each addition.
+Reads never return an expired entry: reading one removes it and returns `nil`. With `lru`, reads are also persisted so access times survive a reload: an entry's access is written at most once every 1% of the threshold, and at most once a minute, so an entry reloaded from storage expires at most 1% of the threshold early. The other policies don't write on reads. Use `contains(_:)` to check for an entry, or `values()` to list them, without counting as an access. Call `evictExpired()` to remove all expired entries, or `evictUntil(maxCount:)` to remove expired entries and enforce a maximum count. To enforce a maximum count automatically, pass `maxCount` when creating the cache; the cache then calls `evictUntil(maxCount:)` whenever an addition takes it over that count. Additions that stay within the cache's limits remove nothing, not even expired entries.
 
-To bound the cache by size instead, pass a `CostLimit` with a maximum total cost and a function that computes each value's cost. After each addition, the cache removes expired entries and then evicts entries in policy order until the total is within the limit. A value that costs more than the limit by itself isn't kept, and doesn't evict other entries:
+To bound the cache by size instead, pass a `CostLimit` with a maximum total cost and a function that computes each value's cost. When an addition takes the total over the limit, the cache removes expired entries and then evicts entries in policy order until the total is within the limit. A value that costs more than the limit by itself isn't kept, and doesn't evict other entries:
 
 ```swift
 let images = Cache(

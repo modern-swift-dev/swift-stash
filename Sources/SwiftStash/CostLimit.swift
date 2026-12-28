@@ -1,8 +1,12 @@
 /// A limit on the total cost of the entries in a ``Cache``.
 ///
 /// The cache computes each value's cost when the value is added and keeps the sum of
-/// all costs at or below ``maxCost``, evicting entries in the order of its eviction policy.
-/// It doesn't keep a value that costs more than ``maxCost`` by itself.
+/// all costs at or below ``maxCost`` after each addition, evicting entries in the order of its
+/// eviction policy. It doesn't keep a value that costs more than ``maxCost`` by itself.
+///
+/// The cache also computes a value's cost when it reads the value from storage. If the cost
+/// function has changed since the value was stored, that read can take the total cost over
+/// ``maxCost``. The total stays over the limit until the next addition.
 ///
 /// Example:
 /// ```swift

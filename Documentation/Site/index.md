@@ -27,7 +27,7 @@ Published {{releaseDate}}
 
 ## Install {{version}}
 
-Add the package to your `Package.swift`, then add `"SwiftStash"` to the target dependencies that use it.
+Add the package to your `Package.swift`, then add the `SwiftStash` library to the targets that use it.
 
 Package.swift
 
@@ -36,6 +36,14 @@ dependencies: [
     .package(
         url: "https://github.com/modern-swift-dev/swift-stash.git",
         from: "{{version}}"
+    )
+],
+targets: [
+    .target(
+        name: "MyTarget",
+        dependencies: [
+            .product(name: "SwiftStash", package: "swift-stash")
+        ]
     )
 ]
 ```
@@ -81,6 +89,8 @@ Use memory when persistence does not matter. Use disk with JSON, strings, or a c
 
 ## An explicit eviction changes the cache
 
+This cache uses the `.lru` policy, and `concurrency` was read after both entries were added. The other entry is the least recently used, so it's evicted first.
+
 ### Before
 
 `concurrency` A tour of Swift concurrency
@@ -111,7 +121,7 @@ SwiftStash is MIT-licensed. Its source, issues, releases, and package metadata a
 
 - visionOS 1+
 
-- Linux with Swift 6+
+- Linux with Swift 6.4+
 
 ## [Documentation](/docs/swift-stash/documentation/)
 

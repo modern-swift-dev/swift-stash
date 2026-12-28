@@ -10,6 +10,8 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Fixed
 
+- The README and guides told package authors to add `"SwiftStash"` to their target's dependencies, which Swift Package Manager doesn't resolve. They now show `.product(name: "SwiftStash", package: "swift-stash")`.
+- The documentation said the cache removes expired entries after every addition. It removes them only when an addition exceeds the cache's maximum count or cost limit.
 - A custom serializer in a target that isolates code to the main actor by default, as Xcode's app template does, crashed or ran with a data race when the cache called it. The compiler now leaves a serializer that conforms in its type's declaration nonisolated, without changes to its code.
 
 ## [2.1.0] - 2026-12-24
@@ -54,7 +56,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Changed
 
-- **Breaking:** `NetworkTimeClock` moved to a new `SwiftStashNetworkTime` library, so only apps that use network time depend on Kronos. Caches now default to `SystemClock`, a new clock that reads the system date; to keep network time, add the library, `import SwiftStashNetworkTime`, and pass `clock: NetworkTimeClock.shared`. `CacheEntry.init(key:value:)` uses the system date.
+- **Breaking:** `NetworkTimeClock` moved to a new `SwiftStashNetworkTime` library, so only apps that use network time link Kronos. Swift Package Manager still downloads it for every package that depends on SwiftStash. Caches now default to `SystemClock`, a new clock that reads the system date; to keep network time, add the library, `import SwiftStashNetworkTime`, and pass `clock: NetworkTimeClock.shared`. `CacheEntry.init(key:value:)` uses the system date.
 - An addition persists its entries after enforcing the cache's maximum count and cost, so entries evicted as they're added, such as a value over the cost limit, are no longer written to storage and deleted again.
 - LRU caches persist an entry's access at most once every 1% of the policy's threshold, and at most once a minute, instead of on every read, so frequently read entries no longer write to disk on each read. An entry reloaded from storage can expire up to 1% of the threshold early, and its persisted access count can trail the in-memory count.
 - **Breaking:** `StorageEngine.delete(forKey:)` is a requirement without a default implementation, so an engine that loads values on demand can't silently keep the entries a cache removes. Engines that don't load values on demand can implement it like `delete(_:)`.
