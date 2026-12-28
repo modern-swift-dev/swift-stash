@@ -78,27 +78,6 @@ struct CacheTests {
 
     // MARK: - LIFO Tests
 
-    @Test func `lifo eviction by threshold`() async {
-        let storage = MemoryStorageEngine<String, TestItem>()
-        let cache = Cache(policy: .fifo(threshold: 15.0), storageEngine: storage, clock: clock)
-
-        // Add first two items
-        await cache.add(TestItem(id: "1", value: "first"))
-        clock.advance(by: 1)
-        await cache.add(TestItem(id: "2", value: "second"))
-        clock.advance(by: 15)
-        await cache.add(TestItem(id: "3", value: "third"))
-
-        // Evict expired (should remove items 1 and 2 since they're older than threshold)
-        await cache.evictExpired()
-
-        // Should have only item 3 remaining since it was added after the wait
-        let count = await cache.count
-        let lastItem = await cache["3"]
-        #expect(count == 1)
-        #expect(lastItem != nil)
-    }
-
     @Test func `lifo eviction by count`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lifo(threshold: 15.0), storageEngine: storage, clock: clock)
@@ -919,7 +898,7 @@ struct CacheTests {
 
     // MARK: - LIFO Threshold Test (Corrected)
 
-    @Test func `lifo eviction by threshold correct`() async {
+    @Test func `lifo eviction by threshold`() async {
         let storage = MemoryStorageEngine<String, TestItem>()
         let cache = Cache(policy: .lifo(threshold: 15.0), storageEngine: storage, clock: clock)
 

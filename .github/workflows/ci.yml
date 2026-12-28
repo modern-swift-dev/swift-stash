@@ -32,6 +32,12 @@ jobs:
         run: swift build -c release 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
       - name: Release tests
         run: swift test -c release 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
+      # Root can open files without any permissions, which skips this suite unless root loses that privilege.
+      - name: Test entry files that can't be opened
+        run: |
+          HOME="$(mktemp -d)" setpriv --bounding-set=-dac_override \
+            swift test -c release --skip-build --filter UnopenableEntryFileTests 2>&1 | tee unopenable.log
+          grep -F 'Suite UnopenableEntryFileTests passed' unopenable.log
       - name: Run examples
         run: |
           for example in Examples/*/; do
@@ -44,12 +50,28 @@ jobs:
   # The oldest supported Swift version, tested with plain SwiftPM output.
   linux-minimum-swift:
     runs-on: ubuntu-24.04
-    container: swift:6.4
+    container: swift:6.4.0
     steps:
       - uses: actions/checkout@v6
-      - name: Verify Swift 6.4
-        run: swift --version | grep -F 'Swift version 6.4'
+      - name: Verify Swift 6.4.0
+        run: swift --version | grep -F 'swift-6.4-RELEASE'
       - name: Release build
         run: swift build -c release
       - name: Release tests
         run: swift test -c release
+
+  # Everything that Linux can't cover: CryptoKit, Kronos, memory pressure, and the other Apple platforms.
+  macos:
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify Swift 6.4
+        run: swift --version | grep -F 'Swift version 6.4'
+      - name: Tests
+        run: swift test
+      - name: Build for iOS
+        run: xcodebuild build -quiet -scheme SwiftStash-Package -destination 'generic/platform=iOS'
+      - name: Build for watchOS
+        run: xcodebuild build -quiet -scheme SwiftStash-Package -destination 'generic/platform=watchOS'

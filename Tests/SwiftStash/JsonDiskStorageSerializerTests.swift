@@ -39,7 +39,7 @@ import Testing
         #expect(deserialized == original)
     }
 
-    @Test func `deserialize invalid data returns nil`() {
+    @Test func `deserialize invalid data throws`() {
         let serializer = JsonDiskStorageSerializer<TestCodable>()
         let invalidData = Data("not json".utf8)
 
