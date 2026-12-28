@@ -21,10 +21,15 @@ private let diskStorageWritingOptions: Data.WritingOptions = [.atomic]
 /// directory, apps store entries under their bundle identifier; processes without one, such
 /// as command-line tools, use their process name.
 ///
-/// Give each engine a directory of its own. Engines with the same key type, value type, serializer
-/// type, and encryption key can use one directory at the same time. Creating an engine for a
-/// directory that a live engine with another configuration uses stops the process, since each
-/// would delete the other's entry files as unreadable.
+/// Use one live cache per directory, and share that ``Cache`` where you need its entries. A cache
+/// doesn't notice changes another cache makes to its directory, so two caches using one directory
+/// can lose each other's new entries, return outdated values, or bring back removed entries.
+///
+/// Creating an engine for a directory that a live engine with another key type, value type,
+/// serializer type, or encryption key uses stops the process, since each would delete the other's
+/// entry files as unreadable. The engine doesn't detect a second engine with the same
+/// configuration, or one whose serializer has the same type but other settings, such as another
+/// text encoding. Engines with such serializers also delete or misread each other's entries.
 ///
 /// Pass an encryption key to encrypt every entry file, including its cache key and entry
 /// metadata, with AES-256-GCM, and to name each file with a keyed hash of its cache key.

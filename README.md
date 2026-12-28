@@ -124,7 +124,9 @@ resourceValues.isExcludedFromBackup = true
 try directory.setResourceValues(resourceValues)
 ```
 
-Give each engine its own directory: creating an engine for a directory that a live engine with another key type, value type, serializer, or encryption key uses stops the process. Disk writes report failure by returning `false` from the storage engine; cache mutation APIs do not throw when persistence fails. The cache then keeps the value in memory only, and deletes the value it replaces from storage.
+Use one live cache per directory, and share that cache where you need its entries. A cache doesn't notice changes another cache makes to its directory, so two caches using one directory can lose each other's new entries, return outdated values, or bring back removed entries. Creating an engine for a directory that a live engine with another key type, value type, serializer type, or encryption key uses stops the process. The engine doesn't detect the other cases, including serializers of the same type with different settings, such as two text encodings, which delete or misread each other's entries.
+
+Disk writes report failure by returning `false` from the storage engine; cache mutation APIs do not throw when persistence fails. The cache then keeps the value in memory only, and deletes the value it replaces from storage.
 
 Each entry file holds a small metadata header followed by the serialized value as is. Files written by earlier releases remain readable and are rewritten in the current format when loaded, but earlier releases can't read the current format.
 

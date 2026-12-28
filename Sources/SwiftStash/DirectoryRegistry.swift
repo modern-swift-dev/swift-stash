@@ -13,7 +13,8 @@ struct DiskStorageConfiguration: Hashable {
 /// The directories used by live disk storage engines, and the configuration of the engines using each.
 ///
 /// An engine deletes the entry files it can't read, so two engines with different configurations
-/// sharing a directory would delete each other's entries.
+/// in one directory would delete each other's entries. A directory should have only one live
+/// cache, but the registry doesn't enforce that for engines with the same configuration (see ADR-0004).
 final class DirectoryRegistry: @unchecked Sendable {
     // Unchecked: `claims` is only accessed while holding `lock`.
 

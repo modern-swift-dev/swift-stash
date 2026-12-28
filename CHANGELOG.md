@@ -6,6 +6,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Changed
 
+- The documentation tells you to use one live cache per storage directory. It used to say that engines with the same configuration could use one directory at the same time, but their caches can lose or bring back each other's entries. Nothing changes at run time.
 - **Breaking:** `DiskStorageSerializer` inherits from `SendableMetatype`, so a serializer isolated to an actor no longer compiles. The cache calls serializers on its own queue, so such a serializer already crashed or ran with a data race. Remove `@MainActor` from a serializer marked with it. In a target that isolates code to the main actor by default, change an extension that adds the conformance to a `nonisolated extension`.
 
 ### Fixed
