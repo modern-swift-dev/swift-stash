@@ -14,5 +14,6 @@ Files the engine can't decrypt (plaintext, legacy-format, sealed with a differen
 
 - Value sizes remain visible on disk.
 - Entry files aren't protected against rollback. Someone who can write to the directory can restore an older copy of an entry file, or pair an older sealed value with the file's current entry header, since the two boxes are bound to the file but not to each other or to a version. Detecting either would need state kept outside the entry file, and a cache returning an older value it once stored is an accepted risk.
+- An entry file is bound to its name, which depends only on its cache key and the encryption key, not to its directory. When directories share an encryption key, an entry file copied from one to another loads as a valid entry for the same cache key. Binding files to their directory would invalidate every existing entry file, so the documentation recommends a separate encryption key for each directory instead.
 - Rotating or losing the encryption key empties the cache.
 - An engine created without the encryption key for a directory of encrypted entry files deletes them.
