@@ -8,6 +8,11 @@
 /// function has changed since the value was stored, that read can take the total cost over
 /// ``maxCost``. The total stays over the limit until the next addition.
 ///
+/// When you change the cost function, use a new storage directory or call ``Cache/clear()``. Stored
+/// entries keep the costs of the old function until their values are read. After a change from
+/// bytes to kilobytes, for example, with a limit lowered to match, every stored entry would seem to
+/// exceed the limit, and the first addition would remove them all.
+///
 /// Example:
 /// ```swift
 /// let cache = Cache(

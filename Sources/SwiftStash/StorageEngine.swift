@@ -74,6 +74,10 @@ public protocol StorageEngine {
     /// 1% of the policy's threshold, up to once a minute. When it returns `false`,
     /// the cache persists the whole entry with ``persist(_:)`` instead.
     ///
+    /// With any policy, a cache with a cost limit also calls this method while loading its entries, to
+    /// store the costs it computed for entries stored without one. When it returns `false`, the
+    /// next cache computes them again.
+    ///
     /// - Parameter metadata: The updated metadata of a stored entry.
     /// - Returns: `true` when the metadata was persisted; `false` when the engine can't persist
     ///   metadata alone or the write failed. The default implementation returns `false`.

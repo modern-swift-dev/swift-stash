@@ -171,7 +171,8 @@ public actor Cache<StorageEngineType: StorageEngine> {
     ///     by itself isn't kept, and doesn't evict other entries. Pass `nil`, the default, for no limit.
     ///     Entries loaded from storage aren't evicted until the next addition. Entries whose values
     ///     haven't been loaded count with the cost recorded when they were stored; values stored
-    ///     by a cache without a cost limit are loaded with the entries to compute their cost.
+    ///     by a cache without a cost limit are loaded with the entries to compute their cost, which
+    ///     is then stored for later. See ``CostLimit`` before you change how costs are computed.
     public init(
         policy: EvictionPolicy = .lru(threshold: 300),
         storageEngine: StorageEngineType,
@@ -205,6 +206,8 @@ public actor Cache<StorageEngineType: StorageEngine> {
                     }
                     value = loadedValue
                     entry.cost = costLimit.cost(of: loadedValue)
+                    // When this fails, the next cache computes the cost again.
+                    storageEngine.persistMetadata(entry)
                 } else if costLimit == nil {
                     entry.cost = nil
                 } else if let cost = entry.cost, cost < 0 {

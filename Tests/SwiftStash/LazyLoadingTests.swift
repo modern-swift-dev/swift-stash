@@ -177,6 +177,38 @@ struct LazyLoadingTests {
         #expect(serializer.deserializeCount == 2)
     }
 
+    @Test(arguments: [EvictionPolicy.fifo(threshold: 300), .lifo(threshold: 300), .lru(threshold: 300)], [false, true])
+    func `computed costs are stored for later launches`(policy: EvictionPolicy, encrypted: Bool) async {
+        let encryptionKey = encrypted ? encryptionKey : nil
+        let directory = await storeEntries(["a": "one", "b": "three"], encryptionKey: encryptionKey)
+        var deserializeCounts: [Int] = []
+
+        for _ in 0 ..< 3 {
+            let serializer = CountingSerializer()
+            let cache = reopen(directory, serializer: serializer, policy: policy, costLimit: CostLimit(maxCost: 100) { $0.count }, encryptionKey: encryptionKey)
+            #expect(await cache.totalCost == 8)
+            deserializeCounts.append(serializer.deserializeCount)
+        }
+
+        #expect(deserializeCounts == [2, 0, 0])
+        let cache = reopen(directory, serializer: CountingSerializer(), policy: policy, encryptionKey: encryptionKey)
+        #expect(await Set(cache.values()) == ["one", "three"])
+    }
+
+    @Test func `costs that cannot be stored are computed again on the next launch`() async {
+        let directory = await storeEntries(["a": "one", "b": "three"])
+
+        for _ in 0 ..< 2 {
+            let serializer = CountingSerializer()
+            // The engine can't update entry files without overwriting them.
+            let engine = DiskStorageEngine(directory: directory, keyType: String.self, serializer: serializer, options: [.withoutOverwriting])
+            let cache = Cache(policy: .fifo(threshold: 300), storageEngine: engine, clock: clock, costLimit: CostLimit(maxCost: 100) { $0.count })
+            #expect(await cache.totalCost == 8)
+            #expect(await cache["a"] == "one")
+            #expect(serializer.deserializeCount == 2)
+        }
+    }
+
     @Test func `disk engine loads metadata without values`() throws {
         let directory = directories.make("TestLoadMetadata")
         let serializer = CountingSerializer()
