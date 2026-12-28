@@ -12,6 +12,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Fixed
 
+- When a write was interrupted, such as when the system stopped the app, a temporary file holding the entry could stay on disk, even after `clear()`. `DiskStorageEngine` now writes its temporary files in the storage directory, and `clear()` removes them.
 - When the first network time response was lost, `NetworkTimeClock` kept using the system date until the whole synchronization ended, many seconds later. It now uses the time within about a second of the next response.
 - When an entry file was missing, as after the system purged caches, and a read failed to write it again, `Cache.unloadValues()` dropped the only copy of the value. The value now stays in memory until a later write succeeds.
 - The example packages failed to build from a checkout in a folder not named `swift-stash`, such as a ZIP download. The disk examples also said they loaded a value from disk while it was still in memory; they now read it from disk.

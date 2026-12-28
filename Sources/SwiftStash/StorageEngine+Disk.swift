@@ -362,22 +362,19 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
         }
     }
 
-    /// Removes every cache-entry file in the storage directory.
+    /// Removes every entry file in the storage directory, and temporary files left by writes
+    /// that were interrupted, such as when the process was stopped.
     ///
-    /// Only files with the `cache_entry` extension are removed; other directory contents
-    /// are left in place. Failures to enumerate the directory or remove individual files
+    /// Other directory contents are left in place. Failures to enumerate the directory or remove individual files
     /// are ignored.
     public func clear() {
         entryFiles.removeAll()
         currentFiles.removeAll()
-        guard let contents = try? FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: nil
-        ) else {
+        guard let fileNames = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else {
             return
         }
-        for url in contents where url.pathExtension == "cache_entry" {
-            try? FileManager.default.removeItem(at: url)
+        for fileName in fileNames where isEntryFileOrTemporaryFileName(fileName) {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(fileName))
         }
     }
 
@@ -385,13 +382,35 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
     /// when the system purges caches to free space.
     private func write(_ data: Data, to url: URL) throws {
         do {
-            try data.write(to: url, options: writingOptions)
+            try writeOnce(data, to: url)
         } catch {
             guard !FileManager.default.fileExists(atPath: directory.path) else {
                 throw error
             }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try writeOnce(data, to: url)
+        }
+    }
+
+    /// Writes an entry file with the writing options.
+    ///
+    /// Atomic writes go through a temporary file in the storage directory, where ``clear()`` finds
+    /// it if the write is interrupted. Foundation's own temporary files can be in another
+    /// directory, as in sandboxed apps, or have a name that doesn't tell what they hold, as on Linux.
+    private func writeOnce(_ data: Data, to url: URL) throws {
+        guard writingOptions.contains(.atomic) else {
             try data.write(to: url, options: writingOptions)
+            return
+        }
+        let temporaryURL = directory.appendingPathComponent(temporaryFileName(for: url.lastPathComponent))
+        do {
+            try data.write(to: temporaryURL, options: writingOptions.subtracting(.atomic))
+            guard rename(temporaryURL.path, url.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: temporaryURL)
+            throw error
         }
     }
 
@@ -432,7 +451,7 @@ public final class DiskStorageEngine<KeyType: CacheKey, StoredType: Sendable, Se
         // canonical file would then look like a legacy alias of itself and be deleted.
         let fileNames = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         let fileURLs = fileNames.sorted().map { directory.appendingPathComponent($0) }
-        for fileURL in fileURLs where fileURL.pathExtension == "cache_entry" {
+        for fileURL in fileURLs where fileURL.pathExtension == entryFileExtension {
             do {
                 let scanned = try format.readHeader(of: fileURL)
                 guard let key = KeyType(stringValue: scanned.header.key) else {

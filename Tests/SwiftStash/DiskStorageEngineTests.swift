@@ -275,6 +275,39 @@ struct DiskStorageEngineTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["notes.txt"])
     }
 
+    @Test func `clear removes files left by interrupted writes`() throws {
+        let name = directories.make("TestClearInterruptedWrites")
+        let engine = createEngineWithDirectory(name)
+        let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
+        let leftovers = [
+            temporaryFileName(for: "key".cacheEntryFileName),
+            // The name Foundation gave its temporary files on macOS in earlier releases.
+            "key".cacheEntryFileName + ".sb-7b7dfefb-LJUXYJ"
+        ]
+        let others = ["notes.cache_entry.txt", "notes.txt"]
+        for fileName in leftovers + others {
+            try Data("contents".utf8).write(to: directory.appendingPathComponent(fileName))
+        }
+        #expect(engine.load().isEmpty)
+
+        engine.clear()
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted() == others)
+    }
+
+    @Test func `a failed atomic write leaves no temporary file and keeps what it would replace`() throws {
+        let name = directories.make("TestFailedAtomicWrite")
+        let engine = createEngineWithDirectory(name)
+        let directory = URL.swiftStashCacheDirectory.appendingPathComponent(name)
+        // A file can't replace a directory.
+        let occupied = directory.appendingPathComponent("key".cacheEntryFileName)
+        try FileManager.default.createDirectory(at: occupied, withIntermediateDirectories: true)
+
+        #expect(!engine.persist(CacheEntry(key: "key", value: "value")))
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["key".cacheEntryFileName])
+    }
+
     @Test func `cache directory owner prefers bundle identifier`() {
         #expect(URL.cacheDirectoryOwner(bundleIdentifier: "com.example.app", processName: "tool") == "com.example.app")
     }

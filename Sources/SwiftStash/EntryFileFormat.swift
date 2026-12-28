@@ -306,6 +306,21 @@ extension String {
     }
 }
 
+/// The path extension of entry files
+let entryFileExtension = "cache_entry"
+
+/// A unique name for the temporary file that an atomic write renames to an entry file.
+func temporaryFileName(for entryFileName: String) -> String {
+    "\(entryFileName).\(UUID().uuidString)"
+}
+
+/// Whether a file name belongs to an entry file, or to a temporary file that an interrupted write
+/// left behind, including those Foundation named after an entry file on macOS in earlier releases.
+func isEntryFileOrTemporaryFileName(_ name: String) -> Bool {
+    name.hasSuffix(".\(entryFileExtension)") ||
+        (name.prefix(64).allSatisfy(\.isHexDigit) && name.dropFirst(64).hasPrefix(".\(entryFileExtension)."))
+}
+
 /// The lowercase hexadecimal digits
 private let hexDigits = Array("0123456789abcdef".unicodeScalars)
 
@@ -317,5 +332,5 @@ func entryFileName(digest: some Sequence<UInt8>) -> String {
         name.unicodeScalars.append(hexDigits[Int(byte >> 4)])
         name.unicodeScalars.append(hexDigits[Int(byte & 0x0F)])
     }
-    return name + ".cache_entry"
+    return name + ".\(entryFileExtension)"
 }
