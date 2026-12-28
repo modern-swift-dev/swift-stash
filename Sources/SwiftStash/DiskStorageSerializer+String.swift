@@ -2,13 +2,16 @@ import Foundation
 
 /// Errors produced when serializing a string with a configured encoding.
 public enum TextDiskStorageSerializerError: Error, Equatable {
-    /// The string contains characters that the encoding cannot represent.
+    /// The string can't be restored from its data in the encoding, usually because it contains
+    /// characters that the encoding cannot represent.
     case unrepresentableValue(encoding: String.Encoding)
 }
 
 /// A text-backed serializer for `String` values.
 ///
-/// Values are converted with the encoding supplied at initialization.
+/// Values are converted with the encoding supplied at initialization. A string that the encoding
+/// can't restore exactly is rejected, so a ``Cache`` keeps it in memory only. That includes strings
+/// starting with a byte order mark in UTF-8, since decoding removes the mark.
 ///
 /// Example:
 /// ```swift
@@ -35,9 +38,10 @@ public struct TextDiskStorageSerializer: DiskStorageSerializer, Sendable {
     /// - Parameter value: The string to serialize.
     /// - Returns: The encoded data.
     /// - Throws: ``TextDiskStorageSerializerError/unrepresentableValue(encoding:)``
-    ///   when the value cannot be represented in the configured encoding.
+    ///   when the value cannot be restored from its data in the configured encoding.
     public func serialize(_ value: String) throws -> Data {
-        guard let data = value.data(using: encoding) else {
+        // Some encodings replace characters or drop a byte order mark without reporting an error.
+        guard let data = value.data(using: encoding), String(data: data, encoding: encoding) == value else {
             throw TextDiskStorageSerializerError.unrepresentableValue(encoding: encoding)
         }
         return data
