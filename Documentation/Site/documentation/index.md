@@ -43,4 +43,4 @@ Generated documentation for public cache, storage, serializer, and key types.
 
 ## [SwiftStashNetworkTime API reference](/docs/swift-stash/api/swiftstashnetworktime/documentation/swiftstashnetworktime/)
 
-Expire entries against NTP time with NetworkTimeClock, so a changed device date doesn't affect the cache.
+Expire entries against NTP time with NetworkTimeClock, so a changed device date doesn't affect the cache once the clock is synchronized.

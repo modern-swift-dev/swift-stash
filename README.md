@@ -164,7 +164,7 @@ SwiftStash does not start a background timer, so `count` and `keys()` include ex
 
 ## Time
 
-A cache reads the time from its clock, which defaults to `SystemClock`, the system date. So that expiration doesn't depend on the device's date setting, pass `NetworkTimeClock.shared` from the `SwiftStashNetworkTime` library, and synchronize it once early in your app's lifetime:
+A cache reads the time from its clock, which defaults to `SystemClock`, the system date. To keep the device's date setting from affecting expiration once network time is known, pass `NetworkTimeClock.shared` from the `SwiftStashNetworkTime` library, and synchronize it once early in your app's lifetime:
 
 ```swift
 import SwiftStashNetworkTime
@@ -177,7 +177,9 @@ let cache = Cache(
 )
 ```
 
-Synchronization uses [Kronos](https://github.com/MobileNativeFoundation/Kronos) to query NTP servers from the main run loop and finishes in the background; the clock keeps using the system date until it succeeds. On watchOS, visionOS, and Linux, the clock always uses the system date.
+Synchronization uses [Kronos](https://github.com/MobileNativeFoundation/Kronos) to query NTP servers from the main run loop and finishes in the background; the clock keeps using the system date until it succeeds. When you call `synchronize()` on the main thread, a time synchronized earlier since the device started applies as soon as the call returns, unless the device's date has been changed since.
+
+A cache used before the first synchronization follows the device's date. If that date is wrong, the cache can delete valid entries as expired. On watchOS, visionOS, and Linux, the clock always uses the system date.
 
 When the clock moves back by more than a minute, as when a wrong device date is corrected, the cache removes the entries dated further ahead than that, since they would otherwise outlive their lifetimes. Smaller corrections keep every entry.
 

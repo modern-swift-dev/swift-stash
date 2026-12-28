@@ -5,7 +5,7 @@ import Foundation
 /// The cache uses its clock to timestamp new entries and accesses, and to decide
 /// which entries have expired. Caches use ``SystemClock`` unless you pass another clock:
 /// `NetworkTimeClock`, from the `SwiftStashNetworkTime` library, for time that doesn't depend
-/// on the device's date setting, or ``ManualClock`` in tests.
+/// on the device's date setting once it's synchronized, or ``ManualClock`` in tests.
 ///
 /// A clock's time can move back, as when someone corrects a device date that was set ahead:
 /// - When it moves back by a minute or less, the cache keeps its entries, and dates new entries and

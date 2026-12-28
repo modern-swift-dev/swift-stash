@@ -6,11 +6,13 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Changed
 
+- When you call `NetworkTimeClock.synchronize()` on the main thread, a time synchronized earlier since the device started applies as soon as the call returns, instead of in a later main-queue block, unless the device's date has been changed since. Before, a cache used right after the call could delete valid entries because of a wrong device date.
 - The documentation tells you to use one live cache per storage directory. It used to say that engines with the same configuration could use one directory at the same time, but their caches can lose or bring back each other's entries. Nothing changes at run time.
 - **Breaking:** `DiskStorageSerializer` inherits from `SendableMetatype`, so a serializer isolated to an actor no longer compiles. The cache calls serializers on its own queue, so such a serializer already crashed or ran with a data race. Remove `@MainActor` from a serializer marked with it. In a target that isolates code to the main actor by default, change an extension that adds the conformance to a `nonisolated extension`.
 
 ### Fixed
 
+- When the first network time response was lost, `NetworkTimeClock` kept using the system date until the whole synchronization ended, many seconds later. It now uses the time within about a second of the next response.
 - When an entry file was missing, as after the system purged caches, and a read failed to write it again, `Cache.unloadValues()` dropped the only copy of the value. The value now stays in memory until a later write succeeds.
 - The example packages failed to build from a checkout in a folder not named `swift-stash`, such as a ZIP download. The disk examples also said they loaded a value from disk while it was still in memory; they now read it from disk.
 - Reading `NetworkTimeClock.now` at the moment the system date changed could stop the process or return a time off by the whole change. The clock now measures elapsed time with `CLOCK_MONOTONIC_RAW`, which doesn't depend on the system date.
