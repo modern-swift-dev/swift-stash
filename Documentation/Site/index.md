@@ -1,138 +1,70 @@
 ---
-title: "SwiftStash | A cache for modern Swift"
-description: "SwiftStash is a small actor-isolated cache with memory and disk storage engines for Swift 6."
+title: "SwiftStash"
+description: "Keep values that are slow to fetch or compute in an actor-isolated cache, in memory or on disk."
 ---
 
 <a id="main-content"></a>
-
-Swift 6 cache library
-
-# Cache Swift values inside an actor.
-
-SwiftStash is an actor-isolated cache with explicit FIFO, LIFO, and LRU eviction. Use a no-op memory engine for process-local values or persist entries to disk with a serializer you control.
-
-[Read the guide](/docs/swift-stash/documentation/getting-started/) [See runnable examples](/docs/swift-stash/examples/)
-
-No background timer. You decide when eviction runs.
-
-## Latest release
-
+<a id="latest-release"></a>
 <a id="release-title"></a>
+<a id="210"></a>
+<a id="install-210"></a>
+<a id="built-as-a-swift-package"></a>
+<a id="mit-source-on-github"></a>
+<a id="documentation"></a>
+<a id="api-reference"></a>
 
-{{version}}
+Some values are slow to get: a profile from a server, a resized image, the result of a long computation. An app wants to keep them and use them again. A dictionary can hold them, but it grows without limit, its values never get old, and it is empty at the next launch. Sharing it between tasks takes more code.
 
-Published {{releaseDate}}
+SwiftStash is a cache for these values. `Cache` is an actor, so tasks can share it. You choose how long a value stays fresh, which entries leave first when the cache is full, and whether entries stay in memory or are also written to disk.
 
-[Read release notes]({{releaseURL}})
-
-## Install {{version}}
-
-Add the package to your `Package.swift`, then add the `SwiftStash` library to the targets that use it.
-
-Package.swift
-
-```swift
-dependencies: [
-    .package(
-        url: "https://github.com/modern-swift-dev/swift-stash.git",
-        from: "{{version}}"
-    )
-],
-targets: [
-    .target(
-        name: "MyTarget",
-        dependencies: [
-            .product(name: "SwiftStash", package: "swift-stash")
-        ]
-    )
-]
-```
-
-A small first cache
-
-## Store and read a value through the actor.
-
-Calls that cross the cache actor use `await`. Cached values need to conform to `Sendable`.
-
-Swift
+<a id="cache-swift-values-inside-an-actor"></a>
+<a id="store-and-read-a-value-through-the-actor"></a>
 
 ```swift
 import SwiftStash
 
-let storage = MemoryStorageEngine<String, String>()
 let cache = Cache(
     policy: .lru(threshold: 5 * 60),
-    storageEngine: storage
+    storageEngine: MemoryStorageEngine<String, String>()
 )
 
 await cache.add("Ada", for: "current-user")
 let name = await cache["current-user"]
 ```
 
-What it does
+## When not to use it
 
-## Choose storage and control eviction.
+- **You can't get the value again.** A cache removes entries. They expire, limits evict them, a disk write can fail, and the system can purge the caches directory. Keep the only copy of anything in a database or a file.
+- **The server's cache headers must decide what stays.** For HTTP responses that you load with `URLSession`, use `URLCache`.
+- **You want the system to drop objects when memory is low, and nothing more.** `NSCache` does that. SwiftStash releases values under memory pressure only when it can [read them from disk again](/docs/swift-stash/documentation/storage-engines/).
+- **Several processes share the data,** such as an app and its extension. SwiftStash does not coordinate between processes.
+- **The value is a secret,** such as a password or a token that you must keep. Use the Keychain.
 
-### Actor isolation
+<a id="choose-storage-and-control-eviction"></a>
+<a id="actor-isolation"></a>
+<a id="explicit-eviction"></a>
+<a id="storage-you-choose"></a>
 
-`Cache` is an actor. Reads, writes, and eviction happen inside its isolation domain.
+## Compared with NSCache and URLCache
 
-### Explicit eviction
-
-Set a FIFO, LIFO, or LRU policy, then call `evictExpired()` or `evictUntil(maxCount:)`.
-
-### Storage you choose
-
-Use memory when persistence does not matter. Use disk with JSON, strings, or a custom serializer when it does.
+| | `NSCache` | `URLCache` | SwiftStash |
+| --- | --- | --- | --- |
+| What it holds | Objects, by object key | Responses to URL requests | `Sendable` values, by a [typed cache key](/docs/swift-stash/documentation/reading-and-writing/#choose-the-type-of-the-cache-key) |
+| Where | Memory | Memory and disk | Memory, disk, or [your own storage](/docs/swift-stash/documentation/custom-storage-engines/) |
+| Expiration | None | Follows HTTP caching rules | An age for all entries, and a lifetime for one entry |
+| Which entry leaves first | Not guaranteed | You can't choose | [FIFO, LIFO, or LRU](/docs/swift-stash/documentation/eviction/) |
+| Limits | Count and cost, not strict | Bytes in memory and on disk | [Count and cost](/docs/swift-stash/documentation/limiting-size/), applied after each addition |
+| Concurrency | Thread-safe | Thread-safe | [An actor](/docs/swift-stash/documentation/actor-isolation/), so calls use `await` |
+| Encryption | None | No key of your own | [Optional, with your encryption key](/docs/swift-stash/documentation/encrypting-entries-on-disk/) |
 
 <a id="comparison-title"></a>
+<a id="an-explicit-eviction-changes-the-cache"></a>
+<a id="before"></a>
+<a id="after-evictuntilmaxcount-1"></a>
 
-## An explicit eviction changes the cache
+## Next steps
 
-This cache uses the `.lru` policy, and `concurrency` was read after both entries were added. The other entry is the least recently used, so it's evicted first.
-
-### Before
-
-`concurrency` A tour of Swift concurrency
-
-`actors` Protecting state with actors
-
-2 entries
-
-### After `evictUntil(maxCount: 1)`
-
-`concurrency` A tour of Swift concurrency
-
-1 entry
-
-Platforms and source
-
-## Built as a Swift package.
-
-SwiftStash is MIT-licensed. Its source, issues, releases, and package metadata are public in the modern-swift-dev GitHub organization.
-
-- macOS 14+
-
-- iOS 17+
-
-- tvOS 17+
-
-- watchOS 10+
-
-- visionOS 1+
-
-- Linux with Swift 6.4+
-
-## [Documentation](/docs/swift-stash/documentation/)
-
-Start with the guide, then choose a storage engine and eviction policy.
-
-## [API reference](/docs/swift-stash/api/documentation/swiftstash/)
-
-Browse generated Swift API documentation for the SwiftStash module.
-
-## [MIT source on GitHub](https://github.com/modern-swift-dev/swift-stash)
-
-Inspect the package and its license, report an issue, or review published releases.
-
-[Open repository](https://github.com/modern-swift-dev/swift-stash)
+- [Get started](/docs/swift-stash/documentation/getting-started/): add the package and cache a first value.
+- [Memory and disk storage](/docs/swift-stash/documentation/storage-engines/): decide whether entries outlive the app.
+- [Eviction and expiration](/docs/swift-stash/documentation/eviction/): know when a value leaves the cache.
+- [Fetch a value on a miss](/docs/swift-stash/documentation/fetching-values/): load a value once, even when many tasks ask for it.

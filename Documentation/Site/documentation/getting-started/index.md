@@ -1,46 +1,48 @@
 ---
-title: "Getting started | SwiftStash"
-description: "Install SwiftStash and create an actor-isolated cache."
+title: "Getting started"
+description: "Add SwiftStash to a package, cache a first value, and read it back."
+group: Start
 ---
 
 <a id="main-content"></a>
+<a id="put-a-value-in-the-cache-read-it-back-with-await"></a>
 
-Getting started
+# Getting started
 
-# Put a value in the cache. Read it back with await.
+<a id="requirements"></a>
+<a id="install-210"></a>
 
-Start with memory storage. Move to disk when an entry needs to survive beyond the cache actor.
+Add the package, create a cache that lives in memory, and read a value back.
 
-## Requirements
+## Installation
 
-- Swift 6.4 or later
+Add the package to your dependencies:
 
-- macOS 14, iOS 17, tvOS 17, watchOS 10, or visionOS 1 or later, or Linux
-
-## Install {{version}}
-
-Add SwiftStash to the package dependencies in `Package.swift`, then add its library to the dependencies of your target.
-
-Package.swift
-
-```swift
+```swift title="Package.swift"
 .package(
     url: "https://github.com/modern-swift-dev/swift-stash.git",
     from: "{{version}}"
 )
 ```
 
-Target dependencies
+Add the `SwiftStash` library to your target:
 
-```swift
-.product(name: "SwiftStash", package: "swift-stash")
+```swift title="Package.swift"
+.target(
+    name: "MyTarget",
+    dependencies: [
+        .product(name: "SwiftStash", package: "swift-stash")
+    ]
+)
 ```
 
-## First cache entry
+The package has a second library, `SwiftStashNetworkTime`. Add it only if you [expire entries with network time](/docs/swift-stash/documentation/network-time/).
 
-`Cache` is an actor. The cache accepts values that conform to `Sendable`. A string-backed enum gets the required `CacheKey` behavior automatically.
+<a id="first-cache-entry"></a>
 
-Swift
+## Cache a first value
+
+A cache has one type of cache key and one type of value. A string-backed enum is a good cache key when you know the keys in advance. The values must be `Sendable`.
 
 ```swift
 import SwiftStash
@@ -49,54 +51,36 @@ enum ProfileKey: String, CacheKey {
     case current
 }
 
-let storage = MemoryStorageEngine<ProfileKey, String>()
-let cache = Cache(storageEngine: storage)
+let cache = Cache(storageEngine: MemoryStorageEngine<ProfileKey, String>())
 
 await cache.add("Ada", for: .current)
 let currentProfile = await cache[.current]
 ```
 
-## Persist entries to disk
-
-`DiskStorageEngine` writes each entry to a named directory below the app cache directory and creates that directory when it is initialized.
-
-Swift
-
-```swift
-let storage = DiskStorageEngine(
-    directory: "profiles",
-    keyType: ProfileKey.self,
-    serializer: JsonDiskStorageSerializer<Profile>()
-)
-let cache = Cache(storageEngine: storage)
-```
+`Cache` is an actor, so calls from outside it use `await`. A read returns `nil` when the cache has no entry for the cache key, or when the entry has expired.
 
 <a id="eviction"></a>
-
-## Compare cache state after eviction
-
-Choose `.fifo`, `.lifo`, or `.lru` when creating the cache. Reads never return an expired entry; reading one removes it. Call `evictExpired()` to remove all old entries, or call `evictUntil(maxCount:)` to first remove expired entries and then enforce a maximum count.
-
-To enforce a maximum count without calling `evictUntil(maxCount:)` yourself, pass `maxCount` when creating the cache. It then evicts entries when an addition takes it over that count.
-
-SwiftStash does not run a background timer. Place the eviction call in the workflow that knows when reducing the cache makes sense.
-
+<a id="compare-cache-state-after-eviction"></a>
 <a id="comparison-title"></a>
+<a id="compare-cache-records-before-and-after-a-count-limit"></a>
+<a id="before"></a>
+<a id="after-evictuntilmaxcount-1"></a>
 
-## Compare cache records before and after a count limit
+## Know when the value expires
 
-This cache uses the `.lru` policy, and `concurrency` was read after both entries were added. The other entry is the least recently used, so it's evicted first. With `.fifo`, the entry added first would be evicted instead, and with `.lifo`, the entry added last.
+This cache uses the default [eviction policy](/docs/swift-stash/documentation/eviction/): LRU with a threshold of 300 seconds. An entry that nothing reads for five minutes expires. To keep entries longer, pass another policy:
 
-### Before
+```swift
+let longerLived = Cache(
+    policy: .lru(threshold: 24 * 60 * 60),
+    storageEngine: MemoryStorageEngine<ProfileKey, String>()
+)
+```
 
-`concurrency` A tour of Swift concurrency
+<a id="persist-entries-to-disk"></a>
 
-`actors` Protecting state with actors
+## Next steps
 
-2 entries
-
-### After `evictUntil(maxCount: 1)`
-
-`concurrency` A tour of Swift concurrency
-
-1 entry
+- [Memory and disk storage](/docs/swift-stash/documentation/storage-engines/): keep entries for the next launch.
+- [Add, read, and remove entries](/docs/swift-stash/documentation/reading-and-writing/)
+- [Fetch a value on a miss](/docs/swift-stash/documentation/fetching-values/)

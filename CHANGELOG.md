@@ -6,6 +6,7 @@ All notable changes to SwiftStash are documented in this file. The format is bas
 
 ### Changed
 
+- The website has a guide for each task, and pages on storage engines, eviction, clocks, and testing. The README is shorter and links to them.
 - A custom storage engine that returns entry metadata from `loadMetadata()` without implementing `loadValue(for:)` stops the process, with a message in debug builds, the first time the cache needs a value. Before, every value was silently lost. The documentation of `StorageEngine` now covers the rules a cache relies on.
 - A lifetime or an eviction policy threshold that isn't a number stops the process, with a message in debug builds. Before, it meant that entries never expired. Combining the writing options `.atomic` and `.withoutOverwriting` now stops the process when the engine is created, instead of on its first write.
 - When you call `NetworkTimeClock.synchronize()` on the main thread, a time synchronized earlier since the device started applies as soon as the call returns, instead of in a later main-queue block, unless the device's date has been changed since. Before, a cache used right after the call could delete valid entries because of a wrong device date.

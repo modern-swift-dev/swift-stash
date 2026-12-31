@@ -38,6 +38,8 @@ jobs:
           HOME="$(mktemp -d)" setpriv --bounding-set=-dac_override \
             swift test -c release --skip-build --filter UnopenableEntryFileTests 2>&1 | tee unopenable.log
           grep -F 'Suite UnopenableEntryFileTests passed' unopenable.log
+      - name: Compile documentation samples
+        run: bash Scripts/check-documentation-samples.sh
       - name: Run examples
         run: |
           for example in Examples/*/; do

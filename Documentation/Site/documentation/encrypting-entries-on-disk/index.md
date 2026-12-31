@@ -1,49 +1,18 @@
 ---
-title: "Encrypting entries on disk | SwiftStash"
+title: "Encrypt entries on disk"
 description: "Encrypt disk cache entries with an encryption key your app supplies, and understand what that protects."
+group: Guides
+order: 5
 ---
 
 <a id="main-content"></a>
+<a id="keep-cached-data-unreadable-without-your-encryption-key"></a>
 
-Encrypting entries on disk
+# Encrypt entries on disk
 
-# Keep cached data unreadable without your encryption key.
+Encrypt entries when cached data must stay unreadable without a key that your app holds. Pass an encryption key to `DiskStorageEngine` and every entry file is encrypted at the application layer.
 
-Pass an encryption key to `DiskStorageEngine` and every entry file is encrypted at the application layer. Nothing on disk reveals which cache keys exist, their values, or their entry metadata. SwiftStash never creates or stores the encryption key. Your app decides how to create it, protect it, and when to rotate it.
-
-## Turn encryption on
-
-Every `DiskStorageEngine` initializer takes an optional `encryptionKey`. The encryption key must be at least 256 bits long. A shorter one stops the process, in debug and release builds alike, so a weak encryption key can't ship unnoticed.
-
-Swift
-
-```swift
-import CryptoKit
-import SwiftStash
-
-let storage = DiskStorageEngine(
-    directory: "accounts",
-    keyType: AccountKey.self,
-    serializer: JsonDiskStorageSerializer<Account>(),
-    options: [.atomic, .completeFileProtection],
-    encryptionKey: try CacheEncryptionKeyStore.encryptionKey()
-)
-let cache = Cache(storageEngine: storage)
-```
-
-Encryption works with any serializer. Without an encryption key, the engine behaves exactly as before. On Linux, `SymmetricKey` comes from [swift-crypto](https://github.com/apple/swift-crypto), which SwiftStash doesn't re-export. Add it to your package for the platforms without CryptoKit, with a version range that overlaps SwiftStash's, and import it in place of CryptoKit, as the [encrypted disk cache example](/docs/swift-stash/examples/#encrypted-disk-cache) does.
-
-Package.swift
-
-```swift
-.product(
-    name: "Crypto",
-    package: "swift-crypto",
-    condition: .when(platforms: [.linux, .openbsd, .wasi])
-)
-```
-
-Swift
+The samples on this page use these declarations:
 
 ```swift
 #if canImport(CryptoKit)
@@ -51,6 +20,46 @@ Swift
 #else
     import Crypto
 #endif
+import SwiftStash
+
+struct Account: Codable, Sendable {
+    let balance: Int
+}
+
+enum AccountKey: String, CacheKey {
+    case current
+}
+```
+
+## Turn encryption on
+
+Nothing on disk reveals which cache keys exist, their values, or their entry metadata. SwiftStash never creates or stores the encryption key. Your app decides how to create it, protect it, and when to rotate it.
+
+Every `DiskStorageEngine` initializer takes an optional `encryptionKey`. The encryption key must be at least 256 bits long. A shorter one stops the process, in debug and release builds alike, so a weak encryption key can't ship unnoticed.
+
+Pass the encryption key when you create the engine. This sample makes a new one. Your app loads the same one at each launch, as the [Keychain sample](#sample-code-store-an-encryption-key-in-the-keychain) does.
+
+```swift
+let encryptionKey = SymmetricKey(size: .bits256)
+
+let storage = DiskStorageEngine(
+    directory: "accounts",
+    keyType: AccountKey.self,
+    serializer: JsonDiskStorageSerializer<Account>(),
+    options: [.atomic, .completeFileProtection],
+    encryptionKey: encryptionKey
+)
+let cache = Cache(storageEngine: storage)
+```
+
+Encryption works with any serializer. Without an encryption key, the engine stores entries unencrypted. On Linux, `SymmetricKey` comes from [swift-crypto](https://github.com/apple/swift-crypto), which SwiftStash doesn't re-export. Add it to your package for the platforms without CryptoKit, with a version range that overlaps SwiftStash's, and import it in place of CryptoKit, as the declarations above do.
+
+```swift title="Package.swift"
+.product(
+    name: "Crypto",
+    package: "swift-crypto",
+    condition: .when(platforms: [.linux, .openbsd, .wasi])
+)
 ```
 
 ## What gets encrypted
@@ -100,8 +109,23 @@ The engine deletes any entry file it can't decrypt, and never migrates one. So:
 Creating an engine for a directory stops the process while another engine with a different encryption key still uses that directory. Assigning a new cache over the old one does exactly that, because Swift creates the new cache before it releases the old one:
 
 ```swift
-// Stops the process: the old cache is still alive when the new engine is created.
-cache = Cache(storageEngine: makeStorage(encryptionKey: newEncryptionKey))
+typealias Storage = DiskStorageEngine<AccountKey, Account, JsonDiskStorageSerializer<Account>>
+
+func makeStorage(encryptionKey: SymmetricKey) -> Storage {
+    DiskStorageEngine(
+        directory: "accounts",
+        keyType: AccountKey.self,
+        serializer: JsonDiskStorageSerializer<Account>(),
+        encryptionKey: encryptionKey
+    )
+}
+
+func replaceOverOldCache(newEncryptionKey: SymmetricKey) {
+    var cache = Cache(storageEngine: makeStorage(encryptionKey: SymmetricKey(size: .bits256)))
+    // Stops the process: the old cache is still alive when the new engine is created.
+    cache = Cache(storageEngine: makeStorage(encryptionKey: newEncryptionKey))
+    _ = cache
+}
 ```
 
 The most dependable solution is a new directory for each encryption key, so the two engines never meet. Call `clear()` on the old cache to remove its files.
@@ -126,15 +150,21 @@ Work in progress also keeps the old cache alive. A call to `value(for:expiresAft
 
 If you can't be sure the old cache is gone, such as when a user logs out during a request, use a new directory.
 
+## A complete program
+
+This program makes a new encryption key at each run, so the engine deletes the entries of the previous run.
+
+<!-- include: Examples/encrypted-disk-cache/Sources/EncryptedDiskCacheExample/main.swift -->
+
 ## Sample code: store an encryption key in the Keychain
 
 > **Sample code, not API.** SwiftStash doesn't include this type. Adapt it to your security team's policy, for example Secure Enclave wrapping, biometric gating, or a server-derived encryption key.
 
-This sample loads the cache's encryption key from the Keychain and creates it on first use. The `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` accessibility class means the encryption key never leaves this device, and is unavailable while the device is locked. While the device is locked, `encryptionKey()` throws instead of returning the encryption key; treat that as a signal not to create the cache.
+This sample works on Apple platforms. It loads the cache's encryption key from the Keychain and creates it on first use. The `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` accessibility class means the encryption key never leaves this device, and is unavailable while the device is locked. While the device is locked, `encryptionKey()` throws instead of returning the encryption key; treat that as a signal not to create the cache.
 
 On macOS, the sample uses the data protection keychain, which requires an entitlement: turn on the Keychain Sharing capability and sign the app. Without it, as in a command-line tool, `encryptionKey()` throws a `KeychainError` with the status `errSecMissingEntitlement` (-34018).
 
-Swift
+<!-- separate example -->
 
 ```swift
 import CryptoKit
@@ -192,3 +222,5 @@ enum CacheEncryptionKeyStore {
     }
 }
 ```
+
+Pass `try CacheEncryptionKeyStore.encryptionKey()` as the `encryptionKey` of the engine.

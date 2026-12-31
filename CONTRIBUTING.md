@@ -17,6 +17,7 @@ make test          # Run the Swift package tests
 make lint          # Check the Swift sources with SwiftFormat and SwiftLint
 make format        # Apply SwiftFormat and SwiftLint fixes
 make documentation # Build the API documentation
+make test-documentation-samples # Compile the Swift samples of the documentation
 make test-all      # Test all supported Apple platforms and Linux
 ```
 
@@ -30,8 +31,12 @@ swift test
 
 Describe user-visible changes in the Unreleased section of [CHANGELOG.md](CHANGELOG.md). When publishing a release, move those entries under a heading for the new version.
 
-## Publishing the documentation site
+## Documentation
 
-Guides and examples live in [Documentation/Site](Documentation/Site). The [central documentation repository](https://github.com/modern-swift-dev/docs) owns the shared Astro theme, builds the guides and DocC API reference, and publishes them daily. For local builds and previews, follow the [docs README](https://github.com/modern-swift-dev/docs/blob/main/README.md).
+The guides are Markdown files in [Documentation/Site](Documentation/Site). The [central documentation repository](https://github.com/modern-swift-dev/docs) builds them and the API reference into the website. Its README explains how guides are organized and how to preview them. A change appears on the website after the next release of this package.
 
-Keep Markdown guides, example source, and Swift documentation comments in this module. Publish a GitHub release to update the version and release information on the next daily build. Commit documentation sources only.
+The README of this repository only introduces the package. Put everything else in a guide.
+
+Run `make test-documentation-samples` after changing a page. It compiles every Swift sample of the README and the guides against this checkout, with warnings as errors, and runs the sample tests. The samples of a page form one program, so a sample can use what the page showed before it. Put `<!-- separate example -->` above a sample that starts over, and `<!-- not compiled: reason -->` above one that is not code to run. Samples with the title `Package.swift` are skipped.
+
+CI runs the check on Linux, which has no Security framework, so it skips the Keychain sample of the encryption guide. Run the check on macOS after changing that sample.

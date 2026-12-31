@@ -1,46 +1,21 @@
 ---
-title: "Documentation | SwiftStash"
-description: "Guides and API reference for SwiftStash."
+title: "Documentation"
+description: "This page has moved. The sidebar lists every SwiftStash guide."
+moved: true
 ---
 
 <a id="main-content"></a>
+<a id="learn-the-cache-then-decide-when-it-should-evict"></a>
 
-Documentation
+# Documentation
 
-# Learn the cache, then decide when it should evict.
+The sidebar now lists every guide and API reference. Each part of the old page is here:
 
-SwiftStash has a narrow API. The guide covers installation, memory caches, disk persistence, and the eviction methods that change cache state.
-
-## [Getting started](/docs/swift-stash/documentation/getting-started/)
-
-Check requirements, add the package, create a cache, and make the first read.
-
-## [Encrypting entries on disk](/docs/swift-stash/documentation/encrypting-entries-on-disk/)
-
-Encrypt entry files with an encryption key your app supplies, and learn what that protects.
-
-## [Memory storage](/docs/swift-stash/examples/#memory-cache)
-
-Use MemoryStorageEngine when values should last only as long as the cache actor.
-
-## [Disk storage](/docs/swift-stash/examples/#disk-cache)
-
-Persist Codable data with JSON or bring your own DiskStorageSerializer.
-
-## [Eviction](/docs/swift-stash/documentation/getting-started/#eviction)
-
-Compare FIFO, LIFO, and LRU, then call eviction at the point your app chooses.
-
-## [Examples](/docs/swift-stash/examples/)
-
-Copy from independent executable Swift packages in the repository.
-
-## [API reference](/docs/swift-stash/api/documentation/swiftstash/)
-
-Generated documentation for public cache, storage, serializer, and key types.
-
-[Open API reference](/docs/swift-stash/api/documentation/swiftstash/)
-
-## [SwiftStashNetworkTime API reference](/docs/swift-stash/api/swiftstashnetworktime/documentation/swiftstashnetworktime/)
-
-Expire entries against NTP time with NetworkTimeClock, so a changed device date doesn't affect the cache once the clock is synchronized.
+- <a id="getting-started"></a>Getting started: [Getting started](/docs/swift-stash/documentation/getting-started/)
+- <a id="encrypting-entries-on-disk"></a>Encrypting entries on disk: [Encrypt entries on disk](/docs/swift-stash/documentation/encrypting-entries-on-disk/)
+- <a id="memory-storage"></a>Memory storage: [Memory and disk storage](/docs/swift-stash/documentation/storage-engines/#keep-entries-in-memory)
+- <a id="disk-storage"></a>Disk storage: [Store entries on disk](/docs/swift-stash/documentation/storing-on-disk/)
+- <a id="eviction"></a>Eviction: [Eviction and expiration](/docs/swift-stash/documentation/eviction/)
+- <a id="examples"></a>Examples: [the example packages on GitHub](https://github.com/modern-swift-dev/swift-stash/tree/main/Examples)
+- <a id="api-reference"></a>API reference: [SwiftStash](/docs/swift-stash/api/documentation/swiftstash/)
+- <a id="swiftstashnetworktime-api-reference"></a>Network time API reference: [SwiftStashNetworkTime](/docs/swift-stash/api/swiftstashnetworktime/documentation/swiftstashnetworktime/)
