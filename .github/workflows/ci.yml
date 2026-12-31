@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: swift:6.4
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Install Mint and xcbeautify
         run: |
           git clone --depth 1 --branch 0.18.0 https://github.com/yonaskolb/Mint.git "$RUNNER_TEMP/Mint"
@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: swift:6.4.0
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Verify Swift 6.4.0
         run: swift --version | grep -F 'swift-6.4-RELEASE'
       - name: Release build
@@ -68,7 +68,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Verify Swift 6.4
         run: swift --version | grep -F 'Swift version 6.4'
       - name: Tests
